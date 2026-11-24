@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "azuber",
+    "slug": "azuber",
+    "scheme": "azuber",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "de.azuber.azuber" },
+    "android": { "package": "de.azuber.azuber" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router", "expo-secure-store", "expo-font"],
+    "experiments": { "typedRoutes": false }
+  }
+}
