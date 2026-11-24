@@ -1,0 +1,602 @@
+openapi: 3.0.3
+info:
+  title: azuber API
+  version: 1.0.0
+  description: |
+    REST-API der Mitfahrbörse azuber (Projekt Azuber).
+
+    **Anmeldung:** `POST /auth/login` mit dem Microsoft-ID-Token, lokal `POST /auth/dev-login`.
+    Das zurückgegebene `token` oben rechts unter **Authorize** eintragen (ohne "Bearer").
+
+    Alle Zeiten sind RFC 3339, Geldbeträge in Cent.
+
+    **Rate Limits:** Login 20/min pro IP, sonst 120/min pro Nutzer. Strecke schätzen und Fahrt
+    anbieten 20/min, Platz anfragen 10/min. Darüber gibt es `429` mit `error: rate_limited`.
+    AI Generated for Swagger
+servers:
+  - url: /api/v1
+    description: dieser Server
+  - url: https://api.azuber.de/api/v1
+    description: Produktion
+
+tags:
+  - name: Auth
+  - name: Profil
+  - name: Fahrzeuge
+  - name: Fahrten
+  - name: Teilnahme
+  - name: Hilfsfunktionen
+
+security:
+  - bearer: []
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Anmelden mit Microsoft-ID-Token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken: { type: string, description: ID-Token von Microsoft Entra ID }
+      responses:
+        '200': { $ref: '#/components/responses/Login' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { description: E-Mail-Domain nicht freigeschaltet (access_denied), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /auth/dev-login:
+    post:
+      tags: [Auth]
+      summary: Demo-Login ohne Microsoft (nur wenn DEV_LOGIN=true)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Lena_M }
+      responses:
+        '200': { $ref: '#/components/responses/Login' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { description: Dev-Login ist deaktiviert }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Aktuelle Session beenden
+      responses:
+        '204': { description: Abgemeldet }
+
+  /me:
+    get:
+      tags: [Profil]
+      summary: Eigenes Profil
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Profil]
+      summary: Anzeigename oder Push-Einstellung ändern
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string, example: Alex_W, description: '3–20 Zeichen: Buchstaben, Zahlen, _ und .' }
+                pushEnabled: { type: boolean }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: Name vergeben (display_name_taken), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      tags: [Profil]
+      summary: Konto mit allen Daten löschen (DSGVO)
+      description: |
+        Löscht Profil, Autos, eigene Fahrten, Teilnahmen, Bewertungen, Benachrichtigungen und
+        Sessions endgültig. Mitfahrer geplanter Fahrten und Fahrer, bei denen man mitfährt,
+        werden benachrichtigt.
+      responses:
+        '204': { description: Gelöscht }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /me/stats:
+    get:
+      tags: [Profil]
+      summary: Kennzahlen für die Übersicht
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Stats' } } } }
+
+  /me/rides:
+    get:
+      tags: [Fahrten]
+      summary: Eigene Fahrten (als Fahrer und Mitfahrer), ab 7 Tage zurück
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  asDriver: { type: array, items: { $ref: '#/components/schemas/Ride' } }
+                  asPassenger: { type: array, items: { $ref: '#/components/schemas/Ride' } }
+
+  /me/push-tokens:
+    post:
+      tags: [Profil]
+      summary: Expo-Push-Token des Geräts registrieren
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token: { type: string, example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]' }
+                platform: { type: string, enum: [ios, android, web] }
+      responses:
+        '204': { description: Gespeichert }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Profil]
+      summary: Push-Token entfernen (beim Abmelden)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '204': { description: Entfernt }
+
+  /me/notifications:
+    get:
+      tags: [Profil]
+      summary: Benachrichtigungen (Glocke), neueste zuerst
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+                  unread: { type: integer }
+
+  /me/notifications/read:
+    post:
+      tags: [Profil]
+      summary: Alle Benachrichtigungen als gelesen markieren
+      responses:
+        '204': { description: OK }
+
+  /vehicles:
+    get:
+      tags: [Fahrzeuge]
+      summary: Eigene Fahrzeuge
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Vehicle' } } } } }
+    post:
+      tags: [Fahrzeuge]
+      summary: Fahrzeug anlegen
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VehicleInput' } } }
+      responses:
+        '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /vehicles/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Fahrzeuge]
+      summary: Fahrzeug ändern
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VehicleInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Fahrzeuge]
+      summary: Fahrzeug löschen (nicht möglich, solange Fahrten geplant sind)
+      responses:
+        '204': { description: Gelöscht }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /rides:
+    get:
+      tags: [Fahrten]
+      summary: Offene Fahrten anderer suchen
+      parameters:
+        - { name: start, in: query, schema: { type: string }, description: 'Teil des Startorts oder Treffpunkts', example: Paderborn }
+        - { name: destination, in: query, schema: { type: string }, example: ATIW }
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: 'Default: jetzt' }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 31, default: 7 } }
+        - { name: minSeats, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Ride' } } } } }
+    post:
+      tags: [Fahrten]
+      summary: Fahrt anbieten (einmalig oder als Serie)
+      description: |
+        Abfahrt = Ankunftszeit minus Fahrzeit (Google Routes API).
+        Mit `weekdays` + `until` wird eine Serie angelegt und alle Fahrten erzeugt (max. 120 Tage).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OfferInput' } } }
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rideIds: { type: array, items: { type: string, format: uuid } }
+        '400': { $ref: '#/components/responses/Error' }
+        '502': { description: Strecke nicht berechenbar (routing_failed), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /rides/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Fahrten]
+      summary: Fahrtdetails
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Ride' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Fahrten]
+      summary: Fahrt absagen (nur Fahrer), Mitfahrer werden benachrichtigt
+      parameters:
+        - { name: series, in: query, schema: { type: boolean }, description: 'true = alle kommenden Fahrten der Serie' }
+      responses:
+        '204': { description: Abgesagt }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /series:
+    get:
+      tags: [Fahrten]
+      summary: Eigene regelmäßige Fahrten mit mindestens einem kommenden Termin
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Series' } } } } }
+
+  /series/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Fahrten]
+      summary: Serie ändern (gilt für alle kommenden Termine)
+      description: |
+        Abgewählte Tage bzw. Termine nach dem neuen Enddatum werden abgesagt, neue Tage angelegt,
+        übrige Termine bekommen neue Uhrzeit und Plätze. Betroffene Mitfahrer werden benachrichtigt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [arrivalTime, seats, weekdays, until]
+              properties:
+                arrivalTime: { type: string, example: '08:00' }
+                seats: { type: integer, minimum: 1 }
+                weekdays: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+                until: { type: string, format: date }
+      responses:
+        '204': { description: Geändert }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Fahrten]
+      summary: Serie beenden (alle kommenden Termine absagen)
+      responses:
+        '204': { description: Beendet }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /rides/{id}/participants:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Teilnahme]
+      summary: Mitfahrer (Fahrer sieht alle, Mitfahrer nur bestätigte)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Participant' } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Teilnahme]
+      summary: Platz anfragen
+      description: Höchstens 10 pro Minute, zusammen mit "Stornieren".
+      responses:
+        '204': { description: Angefragt, Fahrer wird benachrichtigt }
+        '409': { description: 'ride_full, own_ride, ride_not_open oder already_requested', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: Zu viele Anfragen (rate_limited), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /rides/{id}/participants/me:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete:
+      tags: [Teilnahme]
+      summary: Eigene Anfrage/Mitfahrt stornieren (nur vor der Abfahrt)
+      description: Zählt zusammen mit "Platz anfragen" gegen das Limit von 10 pro Minute.
+      responses:
+        '204': { description: Storniert }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: Schon losgefahren (ride_not_open), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: Zu viele Anfragen (rate_limited), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /rides/{id}/participants/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Teilnahme]
+      summary: Anfrage bestätigen oder ablehnen (nur Fahrer, nur vor der Abfahrt)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [bestaetigt, abgelehnt] }
+      responses:
+        '204': { description: OK, Mitfahrer wird benachrichtigt }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Fahrt voll (ride_full) oder schon losgefahren (ride_not_open)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /rides/{id}/rating:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Teilnahme]
+      summary: Fahrer bewerten (nach bestätigter, beendeter Mitfahrt)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stars]
+              properties:
+                stars: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string, maxLength: 500 }
+      responses:
+        '204': { description: Gespeichert }
+        '409': { description: 'not_rateable oder already_rated', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /routes/estimate:
+    get:
+      tags: [Hilfsfunktionen]
+      summary: Distanz und Fahrzeit (Google Routes API)
+      parameters:
+        - { name: start, in: query, required: true, schema: { type: string }, example: 'Paderborn, Riemeke' }
+        - { name: destination, in: query, required: true, schema: { type: string }, example: ATIW Berufskolleg }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distanceKm: { type: number, example: 12.3 }
+                  durationMin: { type: integer, example: 25 }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /places/autocomplete:
+    get:
+      tags: [Hilfsfunktionen]
+      summary: Adressvorschläge (Google Places Autocomplete, Umkreis Paderborn bevorzugt)
+      description: Unter 3 Zeichen oder bei Google-Fehlern kommt eine leere Liste. Limit 60/min.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string }, example: Holzweg 2 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { type: string }, example: ['Holzweg 2, Paderborn, Deutschland'] }
+
+  /costs/estimate:
+    get:
+      tags: [Hilfsfunktionen]
+      summary: Spritgeld-Rechner
+      parameters:
+        - { name: distanceKm, in: query, required: true, schema: { type: number }, example: 12 }
+        - { name: persons, in: query, required: true, schema: { type: integer }, example: 4 }
+        - { name: consumption, in: query, required: true, schema: { type: number }, example: 6.5 }
+        - { name: fuelType, in: query, schema: { $ref: '#/components/schemas/FuelType' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalCents: { type: integer, example: 144 }
+                  perPersonCents: { type: integer, example: 40 }
+                  pricePerUnit: { type: number, example: 1.85 }
+        '400': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Session-Token aus /auth/login bzw. /auth/dev-login
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Error:
+      description: Fehler
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Login:
+      description: Angemeldet
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              token: { type: string, description: Session-Token (30 Tage idle, max. 90 Tage) }
+              user: { $ref: '#/components/schemas/User' }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: ride_full }
+        message: { type: string, example: Die Fahrt ist leider schon voll. }
+        field: { type: string, nullable: true }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string, example: Lena_M }
+        pushEnabled: { type: boolean }
+
+    FuelType:
+      type: string
+      enum: [benzin, diesel, elektro, hybrid, lpg]
+
+    VehicleInput:
+      type: object
+      required: [seats, fuelType, consumption]
+      properties:
+        name: { type: string, maxLength: 40, example: Golf }
+        color: { type: string, example: Weiß }
+        seats: { type: integer, minimum: 2, maximum: 9, description: inkl. Fahrersitz, example: 5 }
+        fuelType: { $ref: '#/components/schemas/FuelType' }
+        consumption: { type: number, description: l bzw. kWh pro 100 km, example: 6.5 }
+
+    Vehicle:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+        - $ref: '#/components/schemas/VehicleInput'
+
+    OfferInput:
+      type: object
+      required: [vehicleId, start, destination, date, arrivalTime, seats]
+      properties:
+        vehicleId: { type: string, format: uuid }
+        start: { type: string, example: 'Paderborn, Riemeke' }
+        startDetail: { type: string, example: Eingang Riemekepark }
+        destination: { type: string, example: ATIW Berufskolleg }
+        destinationDetail: { type: string }
+        date: { type: string, format: date, example: '2026-12-01', description: (erster) Tag }
+        arrivalTime: { type: string, example: '08:00', description: gewünschte Ankunft HH:MM }
+        seats: { type: integer, minimum: 1, example: 3 }
+        weekdays: { type: array, items: { type: integer, minimum: 1, maximum: 7 }, description: 'leer = einmalig; 1 = Mo … 7 = So', example: [] }
+        until: { type: string, format: date, description: letzter Tag der Serie, example: '' }
+
+    Ride:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [geplant, abgesagt] }
+        recurring: { type: boolean }
+        seriesId: { type: string, format: uuid, nullable: true, description: 'nur für den Fahrer' }
+        departureAt: { type: string, format: date-time }
+        arrivalAt: { type: string, format: date-time }
+        start: { type: string }
+        startDetail: { type: string }
+        destination: { type: string }
+        destinationDetail: { type: string }
+        distanceKm: { type: number }
+        durationMin: { type: integer }
+        seatsOffered: { type: integer }
+        freeSeats: { type: integer }
+        priceCents: { type: integer, description: Spritgeld pro Person }
+        vehicle:
+          type: object
+          properties:
+            color: { type: string }
+        driver:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            rating: { type: number, nullable: true }
+            trips: { type: integer }
+        isDriver: { type: boolean }
+        myStatus: { $ref: '#/components/schemas/ParticipationStatus' }
+
+    Series:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        start: { type: string }
+        startDetail: { type: string }
+        destination: { type: string }
+        destinationDetail: { type: string }
+        durationMin: { type: integer }
+        weekdays: { type: array, items: { type: integer } }
+        arrivalTime: { type: string, example: '08:00' }
+        seats: { type: integer }
+        validFrom: { type: string, format: date }
+        validUntil: { type: string, format: date }
+        vehicleId: { type: string, format: uuid }
+        vehicleColor: { type: string }
+        upcomingRides: { type: integer }
+        nextDepartureAt: { type: string, format: date-time }
+    ParticipationStatus:
+      type: string
+      nullable: true
+      enum: [angefragt, bestaetigt, abgelehnt, storniert, null]
+
+    Participant:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/ParticipationStatus' }
+        updatedAt: { type: string, format: date-time }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [seat_requested, seat_confirmed, seat_declined, seat_cancelled, ride_cancelled] }
+        title: { type: string }
+        body: { type: string }
+        rideId: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+        read: { type: boolean }
+
+    Stats:
+      type: object
+      properties:
+        sharedRides: { type: integer }
+        sharedThisMonth: { type: integer }
+        savedCents: { type: integer }
+        co2SavedKg: { type: number }
+        communityMembers: { type: integer }
