@@ -8,6 +8,7 @@ import Svg, { Path } from "react-native-svg";
 import { Notification, useApi } from "../api";
 import { useAuth } from "../auth";
 import { useDialog } from "../dialogs/context";
+import { LegalLinks } from "./LegalPage";
 import { Avatar, Button, C, Eyebrow, T } from "./ui";
 
 export const NAV = [
@@ -214,6 +215,7 @@ export function Page({ title, subtitle, children }: { title: string; subtitle: s
         <View className="mt-7 gap-6">{children}</View>
         <View className={`mt-10 gap-1 border-t border-line pt-5 ${wide ? "flex-row justify-between" : ""}`}>
           <T className="text-[11px] text-muted">Weniger Autos. Mehr Zusammen.</T>
+          <LegalLinks />
           <T className="text-[11px] text-muted">Mitgedacht für Studis & Azubis</T>
         </View>
       </View>

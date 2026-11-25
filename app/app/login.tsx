@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Platform, View } from "react-native";
 import { ApiError } from "@/api";
 import { useAuth } from "@/auth";
+import { LegalLinks } from "@/components/LegalPage";
 import { Logo } from "@/components/Shell";
 import { Button, ErrorText, Field, Input, T } from "@/components/ui";
 
@@ -87,6 +88,9 @@ export default function Login() {
         ) : null}
 
         <ErrorText>{err}</ErrorText>
+      </View>
+      <View className="mt-4">
+        <LegalLinks />
       </View>
     </View>
   );
