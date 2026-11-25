@@ -51,6 +51,10 @@ Ab 1024 px Breite gibt es eine Sidebar, darunter einen Header mit Menü.
 
 Nach jeder Änderung über einen Dialog laden alle Listen neu (`refresh()`). Einen Cache gibt es bewusst nicht.
 
+## Impressum und Datenschutz
+
+Seiten `/impressum` und `/datenschutz`, auch ohne Login erreichbar. Vor dem Livegang die Platzhalter in `src/legal.ts` ausfüllen.
+
 ## Bewusst weggelassen
 
 - Chat/Nachrichten
