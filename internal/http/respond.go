@@ -105,6 +105,7 @@ type errorMapping struct {
 // errorTable wird einmal angelegt und nicht bei jedem Fehler neu gebaut.
 var errorTable = []errorMapping{
 	{domain.ErrNotFound, 404, "not_found", "Nicht gefunden."},
+	{domain.ErrVehicleNotFound, 422, "vehicle_not_found", "Fahrzeug nicht gefunden."},
 	{domain.ErrForbidden, 403, "forbidden", "Dafür fehlt dir die Berechtigung."},
 	{domain.ErrUnauthorized, 401, "unauthorized", "Bitte melde dich an."},
 	{domain.ErrAccessDenied, 403, "access_denied", "Mit diesem Konto ist azuber nicht freigeschaltet."},

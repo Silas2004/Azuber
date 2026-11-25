@@ -5,6 +5,7 @@ import "errors"
 // Fachliche Fehler. Die HTTP-Schicht übersetzt sie in Statuscode und Anzeigetext (siehe respond.go).
 var (
 	ErrNotFound           = errors.New("not found")
+	ErrVehicleNotFound    = errors.New("vehicle not found")
 	ErrForbidden          = errors.New("forbidden")
 	ErrUnauthorized       = errors.New("unauthorized")
 	ErrAccessDenied       = errors.New("email not allowed")

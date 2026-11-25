@@ -98,7 +98,7 @@ func (s *Rides) Offer(ctx context.Context, me uuid.UUID, in OfferInput) ([]uuid.
 	}
 	vehicle, err := s.store.OwnVehicle(ctx, me, in.VehicleID)
 	if errors.Is(err, domain.ErrNotFound) {
-		return nil, domain.Invalid("vehicleId", "Fahrzeug nicht gefunden")
+		return nil, domain.ErrVehicleNotFound
 	} else if err != nil {
 		return nil, err
 	}
