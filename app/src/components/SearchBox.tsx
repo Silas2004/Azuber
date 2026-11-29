@@ -13,8 +13,7 @@ export type SearchValues = { start: string; destination: string; when: When };
 /** Wandelt "WANN" in die Query-Parameter from/days der API um */
 export function whenToQuery(w: When) {
   if (w === "woche") return { days: 7 };
-  if (w === "heute") return { days: 1 };
-  const d = addDays(1);
+  const d = addDays(w === "heute" ? 0 : 1);
   d.setHours(0, 0, 0, 0);
   return { from: d.toISOString(), days: 1 };
 }

@@ -196,18 +196,22 @@ type SearchInput struct {
 	MinSeats           int
 }
 
-// Search findet Fahrten anderer Fahrer, nie in der Vergangenheit, höchstens 31 Tage voraus.
+// Search findet Fahrten anderer Fahrer, nie in der Vergangenheit, höchstens 31 Tage ab From.
 func (s *Rides) Search(ctx context.Context, me uuid.UUID, in SearchInput) ([]domain.RideView, error) {
 	now := s.now()
-	if in.From.Before(now) {
+	if in.From.IsZero() {
 		in.From = now
 	}
 	if in.Days <= 0 || in.Days > 31 {
 		in.Days = 7
 	}
+	to := in.From.AddDate(0, 0, in.Days)
+	if in.From.Before(now) {
+		in.From = now
+	}
 	return s.store.SearchRides(ctx, me, postgres.RideFilter{
 		Start: in.Start, Destination: in.Destination,
-		From: in.From, To: in.From.AddDate(0, 0, in.Days), MinSeats: in.MinSeats,
+		From: in.From, To: to, MinSeats: in.MinSeats,
 	})
 }
 
