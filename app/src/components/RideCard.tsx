@@ -14,7 +14,6 @@ export const STATUS: Record<string, { label: string; tone: "green" | "peach" | "
   storniert: { label: "Storniert", tone: "gray" },
 };
 
-/** Start (Punkt) → Ziel (Quadrat), wie in Figma "Nächste Fahrt" */
 export function RouteLine({ ride }: { ride: Pick<Ride, "start" | "startDetail" | "destination"> }) {
   return (
     <View className="gap-2">

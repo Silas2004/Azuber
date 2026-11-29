@@ -1,4 +1,3 @@
-// Figma "Meine Fahrten" (+ "Fahrt angeboten")
 import { router } from "expo-router";
 import { Check, Repeat, Search, Users } from "lucide-react-native";
 import { ReactNode, useState } from "react";
@@ -22,7 +21,6 @@ const VIEWS: { value: View_; label: string }[] = [
   { value: "serien", label: "Serien" },
 ];
 
-/** Suche ohne Groß-/Kleinschreibung über alle sichtbaren Texte einer Karte */
 const matches = (q: string, ...fields: (string | undefined | null)[]) =>
   !q || fields.some((f) => f?.toLowerCase().includes(q));
 

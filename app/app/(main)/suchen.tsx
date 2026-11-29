@@ -1,4 +1,3 @@
-// Figma "Fahrt finden" (+ "Suchergebnis mit Filter", "kein Treffer")
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { qs, Ride, useApi } from "@/api";
@@ -14,7 +13,6 @@ const TABS = [
 ];
 
 export default function SearchScreen() {
-  // Die Suche steht in der URL, damit Zurück/Teilen funktioniert und Übersicht → Suche einfach ist.
   const p = useLocalSearchParams<{ start?: string; destination?: string; when?: When; minSeats?: string }>();
   const values: SearchValues = { start: p.start ?? "", destination: p.destination ?? "", when: p.when ?? "woche" };
   const minSeats = Number(p.minSeats ?? 1);

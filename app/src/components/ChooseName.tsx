@@ -5,7 +5,6 @@ import { useAuth } from "../auth";
 import { Logo } from "./Shell";
 import { Button, ErrorText, Field, Input, T } from "./ui";
 
-// Nach der ersten Anmeldung braucht jeder einen Anzeigenamen
 export function ChooseName() {
   const { setUser, logout } = useAuth();
   const [name, setName] = useState("");

@@ -1,4 +1,3 @@
-// Basis-Bausteine nach dem Figma "azuber-Designkonzept" (DM Sans, Farben in tailwind.config.js).
 import { X } from "lucide-react-native";
 import { ComponentProps, ReactNode } from "react";
 import {
@@ -33,7 +32,7 @@ const fonts = {
   xb: "DMSans_800ExtraBold",
 };
 
-// Standardfarbe nur, wenn keine andere gesetzt ist (zwei Farbklassen gleichzeitig wären nicht eindeutig).
+// Zwei Textfarben gleichzeitig wären nicht eindeutig.
 const hasColor = /\btext-(ink|forest|green|muted|white|terracotta|lime|mint|line|peach|soft)\b/;
 
 export function T({ w = "r", style, className = "", ...p }: TextProps & { w?: keyof typeof fonts; className?: string }) {
@@ -41,7 +40,6 @@ export function T({ w = "r", style, className = "", ...p }: TextProps & { w?: ke
   return <Text {...p} className={cls} style={[{ fontFamily: fonts[w] }, style]} />;
 }
 
-/** Kleine Überschrift in Versalien, z. B. "DEINE NÄCHSTE FAHRT" */
 export const Eyebrow = ({ children, className }: { children: ReactNode; className?: string }) => (
   <T w="sb" className={`text-[10px] tracking-[1.6px] text-muted ${className ?? ""}`}>
     {children}
@@ -49,7 +47,6 @@ export const Eyebrow = ({ children, className }: { children: ReactNode; classNam
 );
 
 export function Card({ className = "", ...p }: ViewProps & { className?: string }) {
-  // Standard-Padding nur, wenn kein eigenes gesetzt ist.
   const pad = /(^|\s)p[xytblr]?-/.test(className) ? "" : "p-6";
   return <View {...p} className={`rounded-2xl border border-line bg-white ${pad} ${className}`} />;
 }
@@ -65,7 +62,6 @@ type ButtonProps = {
 };
 
 export function Button({ title, onPress, variant = "primary", icon, disabled, loading, className = "" }: ButtonProps) {
-  // Standardhöhe/-innenabstand nur, wenn nicht überschrieben (z. B. kleine Buttons mit "h-9 px-3").
   const size = `${/(^|\s)h-/.test(className) ? "" : "h-11"} ${/(^|\s)px-/.test(className) ? "" : "px-5"}`;
   const box = {
     primary: "bg-forest",
@@ -114,7 +110,6 @@ export function Input({ icon, className, ...p }: ComponentProps<typeof TextInput
   );
 }
 
-/** Auswahl als Chips, z. B. Tage oder Kraftstoff */
 export function Chips<V extends string | number>({
   options,
   value,
@@ -204,7 +199,6 @@ export function Empty({ title, text, action }: { title: string; text?: string; a
 export const ErrorText = ({ children }: { children?: ReactNode }) =>
   children ? <T className="text-[12px] text-terracotta">{children}</T> : null;
 
-/** Dialog: auf Desktop zentriert (512 px), auf dem Handy volle Breite mit 16 px Rand. */
 export function Dialog({
   open,
   onClose,

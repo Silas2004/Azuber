@@ -1,4 +1,3 @@
-// Einfache Textseite für Impressum und Datenschutz, auch ohne Anmeldung erreichbar.
 import { router } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { Pressable, ScrollView, View } from "react-native";

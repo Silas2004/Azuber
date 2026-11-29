@@ -1,4 +1,3 @@
-// Figma "Adresssuche mit Google Places": Textfeld mit Vorschlägen aus /places/autocomplete.
 import { MapPin } from "lucide-react-native";
 import { ReactNode, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -16,13 +15,11 @@ export function AddressInput({
   onChange: (v: string) => void;
   placeholder?: string;
   icon?: ReactNode;
-  /** Liste über dem Inhalt statt darunter einschieben (z. B. in der Suchzeile) */
   floating?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const [list, setList] = useState<string[]>([]);
 
-  // 300 ms nach dem letzten Tastendruck fragen, nicht bei jedem Zeichen.
   useEffect(() => {
     if (!focused || value.trim().length < 3) return setList([]);
     let alive = true;

@@ -1,4 +1,3 @@
-// Regelmäßige Fahrt bearbeiten oder beenden. Änderungen gelten für alle kommenden Termine.
 import { useState } from "react";
 import { View } from "react-native";
 import { api, ApiError, Series, SeriesInput, useApi, Vehicle } from "../api";
@@ -8,7 +7,6 @@ import { Button, Chips, Dialog, ErrorText, Field, Input, Loading, Stepper, T } f
 import { addDays, isoDate } from "../format";
 import { WEEKDAYS, WeekdayPicker } from "./OfferDialog";
 
-/** "Fr., 19.12." aus YYYY-MM-DD */
 export const shortDate = (ymd: string) =>
   new Date(ymd + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
 
@@ -49,7 +47,6 @@ function Form({ series, onClose }: { series: Series; onClose: () => void }) {
   const [err, setErr] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  // Ende: bisheriges Datum oder ab heute 2–16 Wochen (Backend erlaubt höchstens 120 Tage im Voraus).
   const ends = [
     { value: series.validUntil, label: `bis ${shortDate(series.validUntil)}` },
     ...[2, 4, 8, 12, 16]

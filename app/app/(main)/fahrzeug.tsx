@@ -1,4 +1,3 @@
-// Figma "Mein Fahrzeug"
 import { Car } from "lucide-react-native";
 import { View } from "react-native";
 import { useApi, Vehicle } from "@/api";

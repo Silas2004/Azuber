@@ -1,4 +1,3 @@
-// Figma "Suche": VON · NACH · WANN · Fahrt finden
 import { ArrowLeftRight, Search } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -10,7 +9,6 @@ import { Button, C, Card, Chips, Field, T } from "./ui";
 export type When = "heute" | "morgen" | "woche";
 export type SearchValues = { start: string; destination: string; when: When };
 
-/** Wandelt "WANN" in die Query-Parameter from/days der API um */
 export function whenToQuery(w: When) {
   if (w === "woche") return { days: 7 };
   const d = addDays(w === "heute" ? 0 : 1);
@@ -25,7 +23,7 @@ export function SearchBox({ initial, onSearch }: { initial: SearchValues; onSear
   const [when, setWhen] = useState<When>(initial.when);
 
   return (
-    // z-index: react-native-web gibt jeder View zIndex 0, sonst liegt das Vorschlags-Dropdown unter den Karten darunter.
+    // Ohne z-index liegt die Vorschlagsliste unter den Karten.
     <Card className="z-20">
       <View className="mb-5 flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">

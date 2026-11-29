@@ -1,4 +1,3 @@
-// Figma "Dialog Fahrtdetails". Mitfahrer: anfragen/stornieren/bewerten. Fahrer: Anfragen bestätigen, Fahrt absagen.
 import { Map as MapIcon, Repeat, Users } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";

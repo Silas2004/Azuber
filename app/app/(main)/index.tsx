@@ -1,4 +1,3 @@
-// Figma "Desktop / Übersicht" und "Mobile / Übersicht"
 import { router } from "expo-router";
 import { ArrowRight, Car, ChevronRight, Leaf, Route, ShieldCheck, Users, Wallet } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -97,7 +96,6 @@ function Stat({ Icon, value, label, hint }: { Icon: typeof Route; value: string;
   );
 }
 
-/** Nächste bestätigte Mitfahrt oder eigene Fahrt */
 function NextRide() {
   const { open } = useDialog();
   const { data } = useApi<{ asDriver: Ride[]; asPassenger: Ride[] }>("/me/rides");

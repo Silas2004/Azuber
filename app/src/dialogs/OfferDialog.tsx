@@ -1,4 +1,3 @@
-// Figma "Dialog Fahrt anbieten 1/3 – 3/3": Strecke → Zeit & Plätze → Zusammenfassung.
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { api, ApiError, OfferInput, qs, useApi, Vehicle } from "../api";
@@ -9,7 +8,7 @@ import { Button, Chips, Dialog, Empty, ErrorText, Field, Input, Loading, Stepper
 import { addDays, day, euro, fuelLabel, isoDate } from "../format";
 import { useDialog } from "./context";
 
-// Feste Ziele als Schnellauswahl. Der Text geht so an Google, daher immer mit Ort.
+// Der Text geht so an Google, daher immer mit Ort.
 export const DESTINATIONS = [
   { label: "ATIW", value: "ATIW Berufskolleg, Paderborn" },
   { label: "SEPE", value: "Siemens Energy, Paderborn" },
@@ -17,7 +16,6 @@ export const DESTINATIONS = [
 const nextDays = () => Array.from({ length: 7 }, (_, i) => ({ value: isoDate(addDays(i)), label: day(addDays(i)) }));
 export const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((label, i) => ({ value: i + 1, label }));
 
-/** Runde Wochentag-Schalter, Mehrfachauswahl (1 = Mo … 7 = So) */
 export function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
   return (
     <View className="flex-row flex-wrap gap-2">
@@ -39,7 +37,6 @@ export function WeekdayPicker({ value, onChange }: { value: number[]; onChange: 
 // Backend erlaubt höchstens 120 Tage pro Serie.
 const DURATIONS = [2, 4, 8, 12, 16].map((w) => ({ value: w, label: `${w} Wochen` }));
 
-/** Letzter Tag einer Serie: Start + n Wochen − 1 Tag, als YYYY-MM-DD */
 function seriesUntil(from: string, weeks: number) {
   const [y, m, d] = from.split("-").map(Number);
   return isoDate(new Date(y!, m! - 1, d! + weeks * 7 - 1));
@@ -117,7 +114,6 @@ export function OfferDialog({ onClose }: { onClose: () => void }) {
       onClose();
     });
 
-  // Abfahrt = Ankunft minus Fahrzeit, wie im Backend
   const departure = () => {
     const [h, m] = arrival.split(":").map(Number);
     const d = new Date(2000, 0, 1, h, m - (route?.durationMin ?? 0));

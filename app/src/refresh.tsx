@@ -1,4 +1,3 @@
-// Nach jeder Änderung refresh() aufrufen, dann laden alle useApi-Hooks neu. Einfacher als Cache-Invalidierung.
 import { createContext, ReactNode, useContext, useState } from "react";
 
 const Ctx = createContext({ key: 0, refresh: () => {} });

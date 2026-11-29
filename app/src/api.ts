@@ -1,4 +1,3 @@
-// Schlanker Client für die azuber-API (siehe internal/http/docs/openapi.yaml).
 import { useCallback, useEffect, useState } from "react";
 import { useRefreshKey } from "./refresh";
 
@@ -39,7 +38,6 @@ export type Ride = {
   isDriver: boolean;
   myStatus: ParticipationStatus;
 };
-/** Eigene regelmäßige Fahrt (GET /series) */
 export type Series = {
   id: string;
   start: string;
@@ -76,7 +74,6 @@ export type OfferInput = {
   date: string;
   arrivalTime: string;
   seats: number;
-  /** Serie: Wochentage 1 = Mo … 7 = So, dazu das letzte Datum (YYYY-MM-DD) */
   weekdays?: number[];
   until?: string;
 };
@@ -124,7 +121,6 @@ export function qs(params: Record<string, string | number | undefined>) {
   return p.length ? "?" + p.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&") : "";
 }
 
-/** GET mit Lade-/Fehlerzustand. Lädt neu, wenn sich der Pfad ändert oder refresh() aufgerufen wird. */
 export function useApi<T>(path: string | null) {
   const key = useRefreshKey();
   const [data, setData] = useState<T | undefined>();

@@ -1,4 +1,3 @@
-// Figma "Dialog Fahrzeug bearbeiten": Name, Farbe, Sitze, Kraftstoff, Verbrauch.
 import { useState } from "react";
 import { View } from "react-native";
 import { api, ApiError, FuelType, Vehicle, VehicleInput } from "../api";

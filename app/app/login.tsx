@@ -1,4 +1,3 @@
-// Figma "Dialog Anmelden". Das Backend kennt nur Microsoft (Schulkonto) und den Demo-Login.
 import { exchangeCodeAsync, makeRedirectUri, useAuthRequest, useAutoDiscovery } from "expo-auth-session";
 import { Redirect } from "expo-router";
 import { useState } from "react";
@@ -13,7 +12,7 @@ const CLIENT_ID = process.env.EXPO_PUBLIC_MS_CLIENT_ID ?? "";
 const TENANT = process.env.EXPO_PUBLIC_MS_TENANT || "organizations";
 const DEV_LOGIN = process.env.EXPO_PUBLIC_DEV_LOGIN === "true";
 
-// Muss exakt zu Entra passen: Web → http://localhost:8081 (Single-Page), App → azuber://auth (Mobilgerät/Desktop).
+// Muss genau so in Entra als Redirect-URI eingetragen sein
 const redirectUri = Platform.OS === "web" ? makeRedirectUri() : makeRedirectUri({ scheme: "azuber", path: "auth" });
 
 export default function Login() {

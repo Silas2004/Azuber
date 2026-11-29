@@ -1,4 +1,3 @@
-// Ein Dialog zur Zeit, von überall öffenbar: useDialog().open({ kind: "ride", id }) usw.
 import { ReactNode, useState } from "react";
 import { useRefresh } from "../refresh";
 import { DialogCtx, DialogState } from "./context";
@@ -12,7 +11,6 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const [d, setD] = useState<DialogState | null>(null);
   const refresh = useRefresh();
   const close = () => setD(null);
-  // Nach Dialogen, die etwas ändern, alles neu laden, damit Listen und Zähler stimmen.
   const closeAndRefresh = () => {
     setD(null);
     refresh();

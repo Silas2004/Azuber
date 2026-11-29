@@ -1,4 +1,3 @@
-// Rahmen um alle Seiten: Sidebar ab 1024 px, darunter Header mit Menü (Figma "Mobile / Navigation geöffnet").
 import { router, usePathname } from "expo-router";
 import { ArrowRight, Bell, Car, ChevronDown, ChevronRight, CircleHelp, LayoutGrid, Leaf, Menu, Route, Search, X } from "lucide-react-native";
 import { ReactNode, useState } from "react";
@@ -194,7 +193,6 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Seitenkopf + scrollbarer Inhalt + Footer, wie auf allen Figma-Screens. */
 export function Page({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   const wide = useWide();
   const { open } = useDialog();

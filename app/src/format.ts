@@ -4,7 +4,6 @@ export const euro = (cents: number) =>
 export const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
-/** "Heute", "Morgen" oder "Mo., 24.11." */
 export function day(iso: string | Date) {
   const d = new Date(iso);
   const today = new Date();
@@ -17,7 +16,6 @@ export function day(iso: string | Date) {
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** YYYY-MM-DD in lokaler Zeit */
 export const isoDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
