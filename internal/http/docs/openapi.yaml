@@ -16,7 +16,7 @@ info:
 servers:
   - url: /api/v1
     description: dieser Server
-  - url: https://api.azuber.de/api/v1
+  - url: https://azuber.de/api/v1
     description: Produktion
 
 tags:
