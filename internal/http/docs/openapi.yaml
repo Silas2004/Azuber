@@ -1,8 +1,11 @@
+# AI Generated for Swagger: Diese Datei wurde mit KI erzeugt.
 openapi: 3.0.3
 info:
   title: azuber API
   version: 1.0.0
   description: |
+    **AI Generated for Swagger – diese API-Beschreibung wurde mit KI erzeugt.**
+
     REST-API der Mitfahrbörse azuber (Projekt Azuber).
 
     **Anmeldung:** `POST /auth/login` mit dem Microsoft-ID-Token, lokal `POST /auth/dev-login`.
@@ -12,7 +15,6 @@ info:
 
     **Rate Limits:** Login 20/min pro IP, sonst 120/min pro Nutzer. Strecke schätzen und Fahrt
     anbieten 20/min, Platz anfragen 10/min. Darüber gibt es `429` mit `error: rate_limited`.
-    AI Generated for Swagger
 servers:
   - url: /api/v1
     description: dieser Server
