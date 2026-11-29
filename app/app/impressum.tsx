@@ -1,7 +1,9 @@
 import { LegalPage } from "@/components/LegalPage";
-import { BETREIBER as B } from "@/legal";
+import { BETREIBER as B, HINWEIS, NUR_VORSTELLUNG } from "@/legal";
 
 export default function Impressum() {
+  if (NUR_VORSTELLUNG) return <LegalPage title="Impressum" sections={[HINWEIS]} />;
+
   return (
     <LegalPage
       title="Impressum"

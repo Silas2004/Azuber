@@ -257,7 +257,9 @@ Tabellen ändern: neue Dateien `migrations/000003_name.up.sql` und `.down.sql` a
 
 ## Rechtliches
 
-Auch ein privat betriebenes Projekt für andere braucht das. Keine Rechtsberatung.
+Ohne `IMPRESSUM_NAME` steht auf beiden Seiten nur der Hinweis, dass azuber der Vorstellung dient.
+Das passt nur, solange außer dem Betreiber niemand die Seite nutzt. Sobald andere sie nutzen,
+ist Folgendes nötig (keine Rechtsberatung):
 
 - [ ] **Impressum:** `IMPRESSUM_...` mit Name, ladungsfähiger Anschrift und E-Mail ausfüllen
 - [ ] **Datenschutzerklärung:** unter `/datenschutz` lesen und prüfen, ob sie zum Betrieb passt

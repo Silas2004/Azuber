@@ -1,12 +1,12 @@
 import { LegalPage } from "@/components/LegalPage";
-import { BETREIBER as B } from "@/legal";
+import { BETREIBER as B, HINWEIS, NUR_VORSTELLUNG } from "@/legal";
 
 export default function Datenschutz() {
   return (
     <LegalPage
       title="Datenschutz"
       sections={[
-        ["Verantwortlich", `${B.name}, ${B.strasse}, ${B.ort}\nE-Mail: ${B.email}`],
+        NUR_VORSTELLUNG ? HINWEIS : ["Verantwortlich", `${B.name}, ${B.strasse}, ${B.ort}\nE-Mail: ${B.email}`],
         [
           "Welche Daten wir speichern",
           "• Vom Microsoft-Login: deine E-Mail-Adresse und eine Kennung deines Kontos\n" +
