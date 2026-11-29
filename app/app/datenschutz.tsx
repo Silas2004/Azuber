@@ -24,14 +24,16 @@ export default function Datenschutz() {
         [
           "Wer die Daten sieht",
           "Andere Nutzer sehen deinen Anzeigenamen, deine Bewertung, deine angebotenen Fahrten und die Farbe deines Autos. " +
-            "Deine E-Mail-Adresse sieht niemand.",
+            "Wer mit dir fährt, sieht auch, dass du mitfährst. Deine E-Mail-Adresse sehen andere Nutzer nicht.",
         ],
         [
           "Dienste von Dritten",
           "• Microsoft: Anmeldung mit deinem Schulkonto. Dabei sprichst du direkt mit Microsoft.\n" +
-            "• Google Maps Platform: Orte, die du eingibst, schickt unser Server an Google, um Vorschläge, Entfernung und Fahrzeit zu bekommen. Deine IP-Adresse geht dabei nicht an Google.\n" +
+            "• Google Maps Platform: Orte, die du eingibst, schickt unser Server an Google, um Vorschläge, Entfernung und Fahrzeit zu bekommen. " +
+            "Deine IP-Adresse geht dabei nicht an Google. Google ist dafür selbst verantwortlich (policies.google.com/privacy). " +
+            "„In Maps öffnen“ ruft Google Maps direkt in deinem Browser auf.\n" +
             "• Expo: Versand von Push-Nachrichten aufs Handy, wenn du sie erlaubst.\n" +
-            `• Hosting: ${B.hosting}\n\n` +
+            `• Hosting: ${B.hosting}. Der Anbieter verarbeitet die Daten in unserem Auftrag (Art. 28 DSGVO).\n\n` +
             "Microsoft, Google und Expo können Daten in den USA verarbeiten. Grundlage ist das EU-US Data Privacy Framework.",
         ],
         [
@@ -40,13 +42,15 @@ export default function Datenschutz() {
         ],
         [
           "Wie lange",
-          "Dein Konto bleibt, bis du es löschst. Sitzungen enden nach 30 Tagen ohne Nutzung, spätestens nach 90 Tagen. Benachrichtigungen löschen wir nach 90 Tagen.",
+          "Dein Konto bleibt, bis du es löschst. Sitzungen enden nach 30 Tagen ohne Nutzung, spätestens nach 90 Tagen. Benachrichtigungen löschen wir nach 90 Tagen. " +
+            "Datensicherungen werden nach 14 Tagen gelöscht. Server-Logs werden laufend überschrieben (höchstens 10 MB je Dienst).",
         ],
         [
           "Deine Rechte",
           "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch. " +
             "Dein Konto löschst du selbst unter „Profil“ → „Konto löschen“. Für alles andere schreib uns. " +
-            "Du kannst dich auch bei einer Datenschutz-Aufsichtsbehörde beschweren.",
+            "Du kannst dich auch bei einer Datenschutz-Aufsichtsbehörde beschweren. " +
+            "Ohne die genannten Daten kannst du azuber nicht nutzen.",
         ],
       ]}
     />
