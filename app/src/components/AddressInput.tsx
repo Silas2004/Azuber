@@ -62,6 +62,7 @@ export function AddressInput({
               <T className="flex-1 text-[13px]" numberOfLines={1}>{s}</T>
             </Pressable>
           ))}
+          <T className="px-3 py-1.5 text-right text-[10px] text-muted">Vorschläge von Google Maps</T>
         </View>
       ) : null}
     </View>
