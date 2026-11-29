@@ -6,9 +6,17 @@
     "version": "1.0.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
-    "ios": { "supportsTablet": true, "bundleIdentifier": "de.azuber.azuber" },
-    "android": { "package": "de.azuber.azuber" },
-    "web": { "bundler": "metro", "output": "single" },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "de.azuber.azuber",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "de.azuber.azuber",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#d6ed9c" }
+    },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
     "plugins": ["expo-router", "expo-secure-store", "expo-font"],
     "experiments": { "typedRoutes": false }
   }
