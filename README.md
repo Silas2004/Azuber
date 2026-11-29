@@ -122,6 +122,10 @@ Welche Konten sich anmelden dürfen:
 - **App liegt in einem anderen Mandanten:** Konten aus anderen Organisationen zulassen,
   `MICROSOFT_TENANT_ID=organizations` und `MICROSOFT_ALLOWED_TENANT_IDS` = Mandanten-ID der Schule.
 
+Sollen nur bestimmte Personen hinein (zum Beispiel beim Testen): im Mandanten unter
+**Unternehmensanwendungen → die App → Eigenschaften** „Zuweisung erforderlich“ einschalten
+und die Personen unter **Benutzer und Gruppen** eintragen.
+
 Beim ersten Anmelden wählt jeder einen Anzeigenamen.
 
 ## Google Maps
