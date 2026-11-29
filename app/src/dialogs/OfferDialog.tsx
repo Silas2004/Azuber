@@ -14,7 +14,7 @@ export const DESTINATIONS = [
   { label: "ATIW", value: "ATIW Berufskolleg, Paderborn" },
   { label: "SEPE", value: "Siemens Energy, Paderborn" },
 ];
-const DAYS = Array.from({ length: 7 }, (_, i) => ({ value: isoDate(addDays(i)), label: day(addDays(i)) }));
+const nextDays = () => Array.from({ length: 7 }, (_, i) => ({ value: isoDate(addDays(i)), label: day(addDays(i)) }));
 export const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((label, i) => ({ value: i + 1, label }));
 
 /** Runde Wochentag-Schalter, Mehrfachauswahl (1 = Mo … 7 = So) */
@@ -57,7 +57,8 @@ export function OfferDialog({ onClose }: { onClose: () => void }) {
   const [startDetail, setStartDetail] = useState("");
   const [destination, setDestination] = useState(DESTINATIONS[0]!.value);
   const [route, setRoute] = useState<{ distanceKm: number; durationMin: number }>();
-  const [date, setDate] = useState(DAYS[1]!.value);
+  const [days] = useState(nextDays);
+  const [date, setDate] = useState(days[1]!.value);
   const [arrival, setArrival] = useState("08:00");
   const [vehicleId, setVehicleId] = useState<string>();
   const [seats, setSeats] = useState(3);
@@ -173,7 +174,7 @@ export function OfferDialog({ onClose }: { onClose: () => void }) {
             />
           </Field>
           <Field label={recurring ? "Ab" : "Tag"}>
-            <Chips options={DAYS} value={date} onChange={setDate} />
+            <Chips options={days} value={date} onChange={setDate} />
           </Field>
           {recurring ? (
             <>
@@ -226,8 +227,8 @@ export function OfferDialog({ onClose }: { onClose: () => void }) {
             <RouteLine ride={{ start, startDetail, destination }} />
             <T className="text-[13px]">
               {recurring
-                ? `${WEEKDAYS.filter((w) => weekdays.includes(w.value)).map((w) => w.label).join(", ")} · ab ${DAYS.find((d) => d.value === date)?.label} für ${weeks} Wochen`
-                : DAYS.find((d) => d.value === date)?.label}{" "}
+                ? `${WEEKDAYS.filter((w) => weekdays.includes(w.value)).map((w) => w.label).join(", ")} · ab ${days.find((d) => d.value === date)?.label} für ${weeks} Wochen`
+                : days.find((d) => d.value === date)?.label}{" "}
               · Ankunft {arrival} Uhr · Abfahrt ca. {departure()} Uhr
             </T>
             <T className="text-[13px]">
