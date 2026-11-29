@@ -23,10 +23,14 @@ Ein Schulprojekt, betrieben mit Docker Compose. Ein Server mit 2 GB RAM reicht.
 
 ## Server einrichten
 
-Gebraucht werden ein Server mit **Debian 13**, eine Domain und ein SSH-Schlüssel.
+Gebraucht werden ein Server mit **Debian 13**, eine Domain bei Cloudflare (Free reicht)
+und ein SSH-Schlüssel.
 
-**1. Domain:** Beim DNS-Anbieter einen `A`-Eintrag auf die IPv4-Adresse des Servers anlegen.
-Keinen `AAAA`-Eintrag. Bei Cloudflare den Proxy ausschalten („Nur DNS“, graue Wolke).
+**1. Cloudflare Tunnel:** Im Cloudflare-Dashboard unter **Zero Trust → Netzwerke → Tunnel**
+einen Tunnel vom Typ *Cloudflared* anlegen und den Token kopieren (die lange Zeichenfolge im
+angezeigten Befehl). Als öffentlichen Hostnamen die Domain mit Dienst `http://web:80` eintragen,
+den DNS-Eintrag legt Cloudflare dabei selbst an. Web Analytics und Rocket Loader ausgeschaltet
+lassen, „Immer HTTPS verwenden“ einschalten.
 
 **2. SSH-Schlüssel** auf dem Server hinterlegen (vom eigenen Rechner aus):
 
@@ -43,8 +47,9 @@ cd /opt/azuber
 make server-setup
 ```
 
-Das installiert Docker, richtet 2 GB Swap, die Firewall (nur SSH und Web), automatische
-Sicherheitsupdates und ein tägliches Backup ein. Danach ist die Anmeldung per Passwort abgeschaltet.
+Das installiert Docker, richtet 2 GB Swap, die Firewall (von außen nur SSH), automatische
+Sicherheitsupdates und ein tägliches Backup ein. Danach gibt es kein Passwort mehr, die Anmeldung
+geht nur mit SSH-Schlüssel. Geht der Schlüssel verloren, hilft nur das Rettungssystem des Hosters.
 
 **4. Einstellungen eintragen:**
 
@@ -55,8 +60,8 @@ nano .env
 
 | Einstellung | Wert |
 |---|---|
-| `DOMAIN` | die eigene Domain, z. B. `azuber.de` |
-| `BIND_IP` | `0.0.0.0` |
+| `COMPOSE_PROFILES` | `tunnel` |
+| `TUNNEL_TOKEN` | der Token aus Schritt 1 |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT_ID` | siehe [Microsoft-Anmeldung](#microsoft-anmeldung) |
 | `IMPRESSUM_...` | Name, Anschrift und E-Mail des Betreibers |
 | `GOOGLE_ROUTES_API_KEY` | siehe [Google Maps](#google-maps) |
@@ -67,8 +72,11 @@ nano .env
 make up
 ```
 
-Der erste Start dauert einige Minuten. Danach läuft die Seite unter `https://DOMAIN`,
-das HTTPS-Zertifikat kommt automatisch.
+Der erste Start dauert einige Minuten. Danach läuft die Seite unter `https://` deiner Domain.
+
+**Ohne Tunnel:** `COMPOSE_PROFILES` leer lassen, `DOMAIN=deine-domain.de` und `BIND_IP=0.0.0.0`
+setzen und beim DNS-Anbieter einen `A`-Eintrag auf den Server anlegen. Caddy holt dann selbst
+ein HTTPS-Zertifikat. In diesem Fall Cloudflare aus der Datenschutzerklärung streichen.
 
 ## Alltag
 
@@ -130,13 +138,14 @@ beschränken und ein Tageslimit setzen, damit keine unerwarteten Kosten entstehe
 Mit `DEV_LOGIN=true` kann sich jeder unter beliebigem Namen anmelden. Deshalb **nie öffentlich**:
 
 ```env
+COMPOSE_PROFILES=
 DOMAIN=:80
 BIND_IP=127.0.0.1
 DEV_LOGIN=true
 MICROSOFT_CLIENT_ID=
 ```
 
-Nach `make up` vom eigenen Rechner einen Tunnel öffnen und `http://localhost:8080` aufrufen:
+Nach `make up` vom eigenen Rechner eine SSH-Verbindung öffnen und `http://localhost:8080` aufrufen:
 
 ```sh
 ssh -L 8080:127.0.0.1:80 root@SERVER-IP
@@ -154,7 +163,8 @@ Bei privaten Repositories zählen macOS-Minuten zehnfach, der Build läuft desha
 In GitHub unter **Settings → Secrets and variables → Actions**.
 
 **Variables** (wie in der `.env`): `DOMAIN`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT_ID`,
-`IMPRESSUM_NAME`, `IMPRESSUM_STRASSE`, `IMPRESSUM_ORT`, `IMPRESSUM_EMAIL`, `HOSTING`
+`IMPRESSUM_NAME`, `IMPRESSUM_STRASSE`, `IMPRESSUM_ORT`, `IMPRESSUM_EMAIL`, `HOSTING`,
+`EXPO_PROJECT_ID` (siehe [Push-Nachrichten](#push-nachrichten))
 
 **Secrets** für die Stores. Ohne sie entsteht nur eine Test-APK und eine unsignierte IPA.
 
@@ -175,6 +185,24 @@ base64 -w0 azuber.keystore
 ```
 
 **Den Keystore und die Passwörter gut aufheben.** Ohne sie sind keine Updates der App möglich.
+
+### Push-Nachrichten
+
+Neue Anfragen, Zusagen und Absagen kommen in der App als Push-Nachricht an. Im Browser zeigt sie
+die Glocke. Einmalig einzurichten:
+
+1. Kostenloses Konto auf [expo.dev](https://expo.dev), dort ein Projekt `azuber` anlegen.
+   Die **Project ID** in GitHub als Variable `EXPO_PROJECT_ID` eintragen.
+2. **Android:** In der [Firebase Console](https://console.firebase.google.com) ein Projekt mit
+   einer Android-App `de.azuber.azuber` anlegen. Die `google-services.json` vollständig als Secret
+   `GOOGLE_SERVICES_JSON` speichern. Unter Projekteinstellungen → Dienstkonten einen Schlüssel
+   erzeugen und bei Expo unter **Credentials → Android → FCM V1** hochladen.
+3. **iOS:** Mit dem Apple-Entwicklerkonto einen APNs-Schlüssel erstellen und bei Expo unter
+   **Credentials → iOS** hochladen. Push geht nur mit einer signierten IPA.
+4. Apps neu bauen.
+
+Ist bei Expo „Enhanced Security for Push Notifications“ aktiv, den Token als `EXPO_ACCESS_TOKEN`
+in die `.env` auf dem Server schreiben.
 
 ### Veröffentlichen
 
@@ -217,7 +245,7 @@ app/
   app/                Seiten
   src/                Bausteine, Dialoge, API-Zugriff
   Caddyfile           Webserver
-docker-compose.yml    db, migrate, api, web
+docker-compose.yml    db, migrate, api, web, tunnel
 Makefile              alle Befehle
 ```
 
@@ -227,8 +255,6 @@ Doku in `internal/http/docs/openapi.yaml`. Geldbeträge sind immer Cent, Zeiten 
 
 Tabellen ändern: neue Dateien `migrations/000003_name.up.sql` und `.down.sql` anlegen.
 
-Push-Nachrichten verschickt die API bereits, die App meldet aber noch keine Geräte an.
-
 ## Rechtliches
 
 Auch ein privat betriebenes Projekt für andere braucht das. Keine Rechtsberatung.
@@ -236,6 +262,8 @@ Auch ein privat betriebenes Projekt für andere braucht das. Keine Rechtsberatun
 - [ ] **Impressum:** `IMPRESSUM_...` mit Name, ladungsfähiger Anschrift und E-Mail ausfüllen
 - [ ] **Datenschutzerklärung:** unter `/datenschutz` lesen und prüfen, ob sie zum Betrieb passt
 - [ ] **AVV mit dem Hoster:** netcup Customer Control Panel → Stammdaten → Auftragsverarbeitung
+- [ ] **Cloudflare und Expo:** Beide verarbeiten Daten im Auftrag. Die Verträge dazu (DPA) prüfen
+      und ablegen
 - [ ] **Google:** Nutzungsbedingungen akzeptieren. Für Maps ist Google selbst verantwortlich,
       ein AVV ist dafür nicht vorgesehen
 - [ ] **Verzeichnis der Verarbeitungstätigkeiten** (Art. 30 DSGVO) anlegen
@@ -247,7 +275,7 @@ Auch ein privat betriebenes Projekt für andere braucht das. Keine Rechtsberatun
 Beim Wechsel des Betreibers (zum Beispiel an das ATIW):
 
 1. GitHub-Repository übertragen, Variables und Secrets prüfen
-2. Zugang zu Server, Domain, Entra-App, Google-Projekt und Store-Konten übergeben
+2. Zugang zu Server, Cloudflare, Entra-App, Google, Firebase, Expo und Store-Konten übergeben
 3. Neuen SSH-Schlüssel hinterlegen, alte aus `/root/.ssh/authorized_keys` entfernen
 4. `IMPRESSUM_...` und `HOSTING` in `.env` ändern, dann `make up`
 5. AVV mit dem Hoster im Namen des neuen Betreibers abschließen
@@ -257,8 +285,9 @@ Beim Wechsel des Betreibers (zum Beispiel an das ATIW):
 
 | Problem | Lösung |
 |---|---|
-| Seite nicht erreichbar | `make status` und `make logs`. Stimmen `DOMAIN`, `BIND_IP` und der DNS-Eintrag? |
-| Kein HTTPS | `DOMAIN` muss auf den Server zeigen, Ports 80 und 443 müssen offen sein |
+| Seite nicht erreichbar | `make status` und `make logs`. Ist der Tunnel in Cloudflare „Healthy“? |
+| Fehler 502 über den Tunnel | Dienst im Tunnel muss `http://web:80` sein, `DOMAIN=:80` |
+| Kein HTTPS ohne Tunnel | `DOMAIN` muss auf den Server zeigen, `BIND_IP=0.0.0.0` |
 | API startet nicht | `make logs`: meist fehlt `MICROSOFT_CLIENT_ID` oder `DEV_LOGIN` ist zusätzlich an |
 | Änderung in `.env` wirkt nicht | `make up` ausführen, `make restart` reicht nicht |
 | Microsoft meldet falsche Redirect-URI | Adresse in Entra genau wie im Browser eintragen |
