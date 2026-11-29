@@ -1,0 +1,73 @@
+name: azuber
+
+x-database-url: &database-url postgres://azuber:${POSTGRES_PASSWORD:?Zuerst "make env" ausführen}@db:5432/azuber?sslmode=disable
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: azuber
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: azuber
+    volumes:
+      - db:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:5432:5432" # nur vom Server selbst erreichbar
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "azuber"]
+      interval: 5s
+      retries: 20
+
+  # Legt die Tabellen an bzw. aktualisiert sie und beendet sich dann
+  migrate:
+    image: migrate/migrate:v4.19.0
+    entrypoint: ["migrate", "-path", "/migrations", "-database", *database-url]
+    command: ["up"]
+    volumes:
+      - ./migrations:/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: ${IMAGE:-azuber}-api
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8080"
+      DATABASE_URL: *database-url
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-X-Real-IP}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: ${IMAGE:-azuber}-web
+    build:
+      context: app
+      args:
+        EXPO_PUBLIC_MS_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+        EXPO_PUBLIC_MS_TENANT: ${MICROSOFT_TENANT_ID:-organizations}
+        EXPO_PUBLIC_DEV_LOGIN: ${DEV_LOGIN:-false}
+        EXPO_PUBLIC_IMPRESSUM_NAME: ${IMPRESSUM_NAME:-}
+        EXPO_PUBLIC_IMPRESSUM_STRASSE: ${IMPRESSUM_STRASSE:-}
+        EXPO_PUBLIC_IMPRESSUM_ORT: ${IMPRESSUM_ORT:-}
+        EXPO_PUBLIC_IMPRESSUM_EMAIL: ${IMPRESSUM_EMAIL:-}
+        EXPO_PUBLIC_HOSTING: ${HOSTING:-}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    ports:
+      - "${BIND_IP:-0.0.0.0}:80:80"
+      - "${BIND_IP:-0.0.0.0}:443:443"
+      - "${BIND_IP:-0.0.0.0}:443:443/udp"
+    volumes:
+      - caddy:/data # HTTPS-Zertifikate
+    depends_on:
+      - api
+
+volumes:
+  db:
+  caddy:
