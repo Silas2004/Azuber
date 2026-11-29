@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help server-setup env build up pull down restart status logs update \
+.PHONY: help server-setup env build up down restart status logs update \
 	backup restore migrate-up migrate-down db run web binary website test
 
 help: ## Diese Übersicht
@@ -22,10 +22,6 @@ build: ## Images bauen (nacheinander, das schont den Arbeitsspeicher)
 
 up: build ## Bauen und starten
 	docker compose up -d
-
-pull: ## Fertige Images holen und starten, ohne selbst zu bauen
-	docker compose pull
-	docker compose up -d --no-build
 
 down: ## Stoppen, die Daten bleiben erhalten
 	docker compose down

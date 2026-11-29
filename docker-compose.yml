@@ -31,7 +31,6 @@ services:
         condition: service_healthy
 
   api:
-    image: ${IMAGE:-azuber}-api
     build: .
     restart: unless-stopped
     env_file: .env
@@ -44,7 +43,6 @@ services:
         condition: service_completed_successfully
 
   web:
-    image: ${IMAGE:-azuber}-web
     build:
       context: app
       args:
