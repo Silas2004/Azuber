@@ -16,7 +16,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -yq \
 
 echo "== Docker: Logs begrenzen"
 mkdir -p /etc/docker
-echo '{ "log-driver": "local" }' >/etc/docker/daemon.json
+echo '{ "log-driver": "local", "log-opts": { "max-size": "5m", "max-file": "2" } }' >/etc/docker/daemon.json
 systemctl restart docker
 
 echo "== 2 GB Swap, damit der Build mit wenig RAM durchläuft"
