@@ -34,7 +34,12 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
   };
 
   const remove = async () => {
-    await api("DELETE", "/me").catch(() => {});
+    try {
+      await api("DELETE", "/me");
+    } catch (e) {
+      setErr((e as ApiError).message);
+      return;
+    }
     onClose();
     await logout();
   };
