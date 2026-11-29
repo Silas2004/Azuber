@@ -19,6 +19,7 @@ env:
   EXPO_PUBLIC_IMPRESSUM_ORT: ${{ vars.IMPRESSUM_ORT }}
   EXPO_PUBLIC_IMPRESSUM_EMAIL: ${{ vars.IMPRESSUM_EMAIL }}
   EXPO_PUBLIC_HOSTING: ${{ vars.HOSTING }}
+  EXPO_PUBLIC_EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
 
 jobs:
   android:
@@ -38,8 +39,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
-      - name: Build-Nummer setzen
-        run: node scripts/build-number.js "$GITHUB_RUN_NUMBER"
+      - name: Firebase-Datei anlegen
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: if [ -n "$GOOGLE_SERVICES" ]; then echo "$GOOGLE_SERVICES" > google-services.json; fi
+      - run: node scripts/prepare-build.js "$GITHUB_RUN_NUMBER"
       - run: npx expo prebuild --platform android --no-install
       - name: APK und AAB bauen
         env:
@@ -83,8 +87,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - name: Build-Nummer setzen
-        run: node scripts/build-number.js "$GITHUB_RUN_NUMBER"
+      - run: node scripts/prepare-build.js "$GITHUB_RUN_NUMBER"
       - run: npx expo prebuild --platform ios
       - name: IPA bauen
         env:
