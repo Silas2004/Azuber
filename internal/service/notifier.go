@@ -56,12 +56,13 @@ func (n *Notifier) Notify(ctx context.Context, to []uuid.UUID, msg Notice) {
 			}
 			return
 		}
+		data := map[string]string{"kind": string(msg.Kind)}
+		if msg.RideID != uuid.Nil {
+			data["rideId"] = msg.RideID.String()
+		}
 		msgs := make([]push.Message, len(tokens))
 		for i, t := range tokens {
-			msgs[i] = push.Message{
-				To: t, Title: msg.Title, Body: msg.Body, Sound: "default",
-				Data: map[string]string{"kind": string(msg.Kind), "rideId": msg.RideID.String()},
-			}
+			msgs[i] = push.Message{To: t, Title: msg.Title, Body: msg.Body, Sound: "default", Data: data}
 		}
 		invalid, err := n.push.Send(bg, msgs)
 		if err != nil {

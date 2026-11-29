@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { api, setToken, setUnauthorizedHandler, User } from "./api";
+import { registerPush, unregisterPush } from "./push";
 
 const KEY = "azuber_token";
 
@@ -48,6 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, []);
 
+  useEffect(() => {
+    if (user) registerPush().catch((e) => console.warn("Push nicht möglich:", e));
+  }, [user?.id]);
+
   const finish = async (res: { token: string; user: User }) => {
     setToken(res.token);
     await store.set(res.token);
@@ -61,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loginMicrosoft: async (idToken) => finish(await api("POST", "/auth/login", { idToken })),
     loginDev: async (name) => finish(await api("POST", "/auth/dev-login", { name })),
     logout: async () => {
+      await unregisterPush().catch(() => {});
       await api("POST", "/auth/logout").catch(() => {});
       await reset();
     },

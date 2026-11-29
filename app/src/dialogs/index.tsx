@@ -1,4 +1,5 @@
 import { ReactNode, useState } from "react";
+import { usePush } from "../push";
 import { useRefresh } from "../refresh";
 import { DialogCtx, DialogState } from "./context";
 import { OfferDialog } from "./OfferDialog";
@@ -15,6 +16,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     setD(null);
     refresh();
   };
+  usePush(refresh, (id) => setD({ kind: "ride", id }));
 
   return (
     <DialogCtx.Provider value={{ open: setD, close }}>
