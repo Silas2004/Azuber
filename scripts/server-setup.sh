@@ -28,10 +28,8 @@ if [ ! -f /swapfile ]; then
 	echo '/swapfile none swap sw 0 0' >>/etc/fstab
 fi
 
-echo "== Firewall: nur SSH und Web"
+echo "== Firewall: von außen nur SSH, die Website kommt durch den Tunnel"
 ufw allow 22/tcp
-ufw allow 80/tcp
-ufw allow 443
 ufw --force enable
 
 echo "== Sicherheitsupdates automatisch, Neustart nachts wenn nötig"
@@ -44,7 +42,7 @@ Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 EOF
 
-echo "== SSH: Anmeldung nur noch mit Schlüssel"
+echo "== Anmeldung nur noch mit SSH-Schlüssel, kein Passwort mehr"
 if [ -s /root/.ssh/authorized_keys ]; then
 	cat >/etc/ssh/sshd_config.d/00-azuber.conf <<'EOF'
 PasswordAuthentication no
@@ -53,6 +51,7 @@ PermitRootLogin prohibit-password
 EOF
 	sshd -t
 	systemctl reload ssh
+	usermod -p '*' root
 else
 	echo "Übersprungen: Erst einen SSH-Schlüssel in /root/.ssh/authorized_keys eintragen."
 fi
