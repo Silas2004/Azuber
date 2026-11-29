@@ -43,7 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(t);
         setUser(await api<User>("GET", "/me"));
       })
-      .catch(reset)
+      // Bei 401 meldet api() selbst ab. Ist nur der Server weg, bleibt das Token gespeichert.
+      .catch(() => {})
       .finally(() => setReady(true));
   }, []);
 
