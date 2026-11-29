@@ -1,111 +1,266 @@
-# azuber API
+# azuber
 
-Backend der Mitfahrbörse **azuber**: Schüler bieten Fahrten an, andere fragen einen Platz an,
-der Fahrer bestätigt, und am Ende teilen sich alle das Spritgeld.
+Mitfahrbörse für Schüler und Azubis: Fahrten anbieten, Plätze anfragen, Spritgeld teilen.
 
-Geschrieben in Go, Daten in PostgreSQL, Anmeldung über Microsoft (Schulkonto).
+- **API** in Go, Daten in PostgreSQL
+- **Website und App** in React Native (Expo)
+- **Anmeldung** über das Microsoft-Schulkonto
 
-## Schnellstart
+Ein Schulprojekt, betrieben mit Docker Compose. Ein Server mit 2 GB RAM reicht.
+
+## Inhalt
+
+1. [Server einrichten](#server-einrichten)
+2. [Alltag](#alltag)
+3. [Microsoft-Anmeldung](#microsoft-anmeldung)
+4. [Google Maps](#google-maps)
+5. [Testen ohne Microsoft](#testen-ohne-microsoft)
+6. [Apps](#apps)
+7. [Entwicklung](#entwicklung)
+8. [Rechtliches](#rechtliches)
+9. [Übergabe](#übergabe)
+10. [Wenn etwas nicht geht](#wenn-etwas-nicht-geht)
+
+## Server einrichten
+
+Gebraucht werden ein Server mit **Debian 13**, eine Domain und ein SSH-Schlüssel.
+
+**1. Domain:** Beim DNS-Anbieter einen `A`-Eintrag auf die IPv4-Adresse des Servers anlegen.
+Keinen `AAAA`-Eintrag. Bei Cloudflare den Proxy ausschalten („Nur DNS“, graue Wolke).
+
+**2. SSH-Schlüssel** auf dem Server hinterlegen (vom eigenen Rechner aus):
 
 ```sh
-cp .env.example .env      # Werte eintragen, für lokal reicht DATABASE_URL + DEV_LOGIN=true
-make migrate-up           # Tabellen anlegen (Tool: github.com/golang-migrate/migrate)
-make run                  # API läuft auf http://localhost:8080
+ssh-copy-id root@SERVER-IP
 ```
 
-API-Doku zum Ausprobieren: **http://localhost:8080/docs**.
-Dort mit `POST /auth/dev-login` anmelden und das Token oben unter **Authorize** eintragen.
+**3. Projekt holen und Server vorbereiten** (auf dem Server):
 
-## Aufbau
+```sh
+apt update && apt install -y git make
+git clone https://github.com/Silas2004/Azuber.git /opt/azuber
+cd /opt/azuber
+make server-setup
+```
+
+Das installiert Docker, richtet 2 GB Swap, die Firewall (nur SSH und Web), automatische
+Sicherheitsupdates und ein tägliches Backup ein. Danach ist die Anmeldung per Passwort abgeschaltet.
+
+**4. Einstellungen eintragen:**
+
+```sh
+make env
+nano .env
+```
+
+| Einstellung | Wert |
+|---|---|
+| `DOMAIN` | die eigene Domain, z. B. `azuber.de` |
+| `BIND_IP` | `0.0.0.0` |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT_ID` | siehe [Microsoft-Anmeldung](#microsoft-anmeldung) |
+| `IMPRESSUM_...` | Name, Anschrift und E-Mail des Betreibers |
+| `GOOGLE_ROUTES_API_KEY` | siehe [Google Maps](#google-maps) |
+
+**5. Starten:**
+
+```sh
+make up
+```
+
+Der erste Start dauert einige Minuten. Danach läuft die Seite unter `https://DOMAIN`,
+das HTTPS-Zertifikat kommt automatisch.
+
+## Alltag
+
+Alle Befehle im Ordner `/opt/azuber`. `make` ohne Zusatz zeigt die Übersicht.
+
+| Befehl | Wirkung |
+|---|---|
+| `make up` | bauen und starten, auch nach Änderungen an `.env` |
+| `make update` | Backup, neuen Stand holen, neu starten |
+| `make status` | läuft alles? |
+| `make logs` | Meldungen live ansehen |
+| `make restart` | API und Website neu starten |
+| `make down` | stoppen, die Daten bleiben |
+| `make backup` | Datenbank sichern |
+| `make restore FILE=backups/<datei>.dump` | Sicherung einspielen |
+
+Nach einem Neustart des Servers startet alles von selbst.
+
+### Backups
+
+Jede Nacht um 03:00 Uhr entsteht eine Sicherung in `backups/`, sie wird 14 Tage aufbewahrt.
+Sie liegt auf demselben Server. Deshalb regelmäßig eine Kopie woanders ablegen:
+
+```sh
+scp "root@SERVER-IP:/opt/azuber/backups/*.dump" .
+```
+
+Die Datei `.env` ebenfalls sicher aufbewahren, sie enthält das Datenbank-Passwort.
+
+## Microsoft-Anmeldung
+
+Im [Entra Admin Center](https://entra.microsoft.com) unter **App-Registrierungen** eine neue App anlegen.
+
+1. Unter **Authentifizierung** zwei Plattformen eintragen:
+   - **Single-Page-Anwendung:** `https://DOMAIN` (zum Entwickeln auch `http://localhost:8081`)
+   - **Mobile und Desktopanwendungen:** `azuber://auth`
+2. Die Häkchen bei „Zugriffstoken“ und „ID-Token“ (impliziter Fluss) leer lassen.
+3. Die **Anwendungs-ID** als `MICROSOFT_CLIENT_ID` in die `.env` schreiben. Ein Client-Secret braucht es nicht.
+
+Welche Konten sich anmelden dürfen:
+
+- **App liegt im Mandanten der Schule** (am einfachsten): `MICROSOFT_TENANT_ID` = Mandanten-ID der Schule.
+- **App liegt in einem anderen Mandanten:** Konten aus anderen Organisationen zulassen,
+  `MICROSOFT_TENANT_ID=organizations` und `MICROSOFT_ALLOWED_TENANT_IDS` = Mandanten-ID der Schule.
+
+Beim ersten Anmelden wählt jeder einen Anzeigenamen.
+
+## Google Maps
+
+Ohne Schlüssel rechnet azuber immer mit 12 km und 25 Minuten und schlägt keine Adressen vor.
+
+In der [Google Cloud Console](https://console.cloud.google.com) ein Projekt anlegen,
+**Routes API** und **Places API (New)** aktivieren, einen API-Schlüssel erstellen und als
+`GOOGLE_ROUTES_API_KEY` eintragen. Den Schlüssel auf diese beiden APIs und die Server-IP
+beschränken und ein Tageslimit setzen, damit keine unerwarteten Kosten entstehen.
+
+## Testen ohne Microsoft
+
+Mit `DEV_LOGIN=true` kann sich jeder unter beliebigem Namen anmelden. Deshalb **nie öffentlich**:
+
+```env
+DOMAIN=:80
+BIND_IP=127.0.0.1
+DEV_LOGIN=true
+MICROSOFT_CLIENT_ID=
+```
+
+Nach `make up` vom eigenen Rechner einen Tunnel öffnen und `http://localhost:8080` aufrufen:
+
+```sh
+ssh -L 8080:127.0.0.1:80 root@SERVER-IP
+```
+
+## Apps
+
+GitHub Actions baut die Android- und iOS-App: **Actions → Apps → Run workflow**, oder durch
+einen Tag wie `v1.0.0`. Die Dateien hängen danach am Lauf zum Herunterladen.
+
+Bei privaten Repositories zählen macOS-Minuten zehnfach, der Build läuft deshalb nicht bei jedem Push.
+
+### Einstellungen
+
+In GitHub unter **Settings → Secrets and variables → Actions**.
+
+**Variables** (wie in der `.env`): `DOMAIN`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT_ID`,
+`IMPRESSUM_NAME`, `IMPRESSUM_STRASSE`, `IMPRESSUM_ORT`, `IMPRESSUM_EMAIL`, `HOSTING`
+
+**Secrets** für die Stores. Ohne sie entsteht nur eine Test-APK und eine unsignierte IPA.
+
+| Secret | Woher |
+|---|---|
+| `ANDROID_KEYSTORE` | Keystore-Datei, Base64-kodiert |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | beim Erstellen vergeben |
+| `ANDROID_KEY_ALIAS` | `azuber` |
+| `APPLE_TEAM_ID` | developer.apple.com → Membership |
+| `APPSTORE_API_KEY` | Inhalt der `.p8`-Datei |
+| `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID` | App Store Connect → Benutzer und Zugriff → Integrationen (Rolle Admin) |
+
+Android-Keystore einmalig erstellen:
+
+```sh
+keytool -genkeypair -v -keystore azuber.keystore -alias azuber -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 azuber.keystore
+```
+
+**Den Keystore und die Passwörter gut aufheben.** Ohne sie sind keine Updates der App möglich.
+
+### Veröffentlichen
+
+- **Google Play** (einmalig 25 USD): die `.aab`-Datei hochladen. Neue private Konten müssen
+  die App vorher einige Zeit mit Testern prüfen.
+- **App Store** (99 USD im Jahr): die `.ipa` mit der App „Transporter“ hochladen.
+- Beide verlangen die Datenschutz-Adresse `https://DOMAIN/datenschutz` und für die Prüfung
+  ein Testkonto zum Anmelden. Für die Kontolöschung `https://DOMAIN` angeben (Profil → Konto löschen).
+- Vor einem neuen Release `version` in `app/app.json` erhöhen.
+
+## Entwicklung
+
+Gebraucht werden Go, Node.js 22 oder neuer, Docker und make.
+
+```sh
+make env       # in .env DEV_LOGIN=true setzen
+make run       # Datenbank und API auf http://localhost:8080
+make web       # zweites Terminal: Website auf http://localhost:8081
+make test      # Tests und Typprüfung
+```
+
+Die API-Doku liegt unter http://localhost:8080/docs (nur lokal, nicht über die Website erreichbar).
+
+Weitere Befehle: `make binary` (API als Programm), `make website` (Website als Dateien),
+`make db`, `make migrate-up`, `make migrate-down`.
+
+### Aufbau
 
 ```
-cmd/api/main.go           Start: Konfiguration laden, alles zusammenstecken, Server starten
+cmd/api/              Start der API
 internal/
-  config/                 Umgebungsvariablen lesen
-  http/                   Routen, Middleware, Fehler → Statuscodes; je Ressource eine Datei
-                          mit Handlern und DTOs (auth, me, vehicles, rides)
-  service/                Anwendungsfälle: Fahrt anbieten, Platz anfragen, absagen, bewerten …
-  domain/                 Fachliche Typen und Regeln, ohne Datenbank oder HTTP
-  repository/postgres/    Alle SQL-Abfragen
-  adapter/                Externe Dienste: Microsoft-Login, Google Routes, Expo Push
-migrations/               Datenbankschema
+  http/               Routen und Handler
+  service/            Abläufe: Fahrt anbieten, Platz anfragen, absagen …
+  domain/             Regeln und Berechnungen
+  repository/         SQL-Abfragen
+  adapter/            Microsoft, Google, Push
+  config/             Einstellungen aus der .env
+migrations/           Tabellen der Datenbank
+app/
+  app/                Seiten
+  src/                Bausteine, Dialoge, API-Zugriff
+  Caddyfile           Webserver
+docker-compose.yml    db, migrate, api, web
+Makefile              alle Befehle
 ```
 
-Die Schichten rufen sich nur von oben nach unten auf:
+Eine Anfrage läuft von `http` über `service` nach `repository`.
+Neue Funktionen: Route in `router.go`, Handler, Logik im Service, SQL im Repository,
+Doku in `internal/http/docs/openapi.yaml`. Geldbeträge sind immer Cent, Zeiten deutsche Zeit.
 
-```
-http  →  service  →  repository/postgres  →  Datenbank
-            ↓
-          domain     (wird von allen benutzt, hängt selbst von nichts ab)
-```
+Tabellen ändern: neue Dateien `migrations/000003_name.up.sql` und `.down.sql` anlegen.
 
-## Was passiert bei einem Request?
+Push-Nachrichten verschickt die API bereits, die App meldet aber noch keine Geräte an.
 
-Beispiel: Mitfahrer fragt einen Platz an, also `POST /api/v1/rides/{id}/participants`.
+## Rechtliches
 
-1. **`http/router.go`**: Die Route zeigt auf `h.requestSeat`. Vorher prüft `requireAuth`
-   das Bearer-Token und legt die User-ID im Request ab.
-2. **`http/rides.go`**: Der Handler liest die Fahrt-ID aus dem Pfad und ruft den Service auf.
-   Er enthält keine Logik.
-3. **`service/rides.go`** (`RequestSeat`): Sperrt die Fahrt in einer Transaktion, prüft die Regeln
-   (nicht die eigene Fahrt, noch nicht losgefahren, noch ein Platz frei) und speichert die Anfrage.
-   Danach bekommt der Fahrer eine Benachrichtigung.
-4. **`repository/postgres/`**: Führt das SQL aus.
-5. **`http/respond.go`**: Klappt alles, gibt es `204`. Bei einem Fehler wie `domain.ErrRideFull`
-   macht `writeError` daraus `409` mit deutschem Text für die App.
+Auch ein privat betriebenes Projekt für andere braucht das. Keine Rechtsberatung.
 
-## Begriffe
+- [ ] **Impressum:** `IMPRESSUM_...` mit Name, ladungsfähiger Anschrift und E-Mail ausfüllen
+- [ ] **Datenschutzerklärung:** unter `/datenschutz` lesen und prüfen, ob sie zum Betrieb passt
+- [ ] **AVV mit dem Hoster:** netcup Customer Control Panel → Stammdaten → Auftragsverarbeitung
+- [ ] **Google:** Nutzungsbedingungen akzeptieren. Für Maps ist Google selbst verantwortlich,
+      ein AVV ist dafür nicht vorgesehen
+- [ ] **Verzeichnis der Verarbeitungstätigkeiten** (Art. 30 DSGVO) anlegen
+- [ ] **Schule:** Nutzung des Namens und der Schulkonten absprechen, bei Minderjährigen das Mindestalter klären
+- [ ] **Spritgeld:** Fahrer dürfen höchstens die Fahrtkosten umlegen, kein Gewinn
 
-| Begriff        | Bedeutung                                                                 |
-|----------------|---------------------------------------------------------------------------|
-| Route          | Strecke Start → Ziel mit Distanz und Fahrzeit                             |
-| Ride (Fahrt)   | Eine konkrete Fahrt an einem Tag, mit Auto und Anzahl freier Plätze       |
-| Series (Serie) | Regelmäßige Fahrt (z. B. Mo–Fr). Beim Anlegen entstehen alle Fahrten sofort |
-| Participation  | Teilnahme eines Mitfahrers: `angefragt` → `bestaetigt` / `abgelehnt`, oder `storniert` |
-| Notification   | Eintrag in der Glocke der App, dazu ggf. eine Push-Nachricht             |
+## Übergabe
 
-## Konventionen
+Beim Wechsel des Betreibers (zum Beispiel an das ATIW):
 
-- **Fehler**: Fachliche Fehler stehen in `domain/errors.go`. Für ungültige Eingaben gibt es
-  `domain.Invalid("feld", "Text")`, die App zeigt den Text direkt am Feld an.
-- **Neuer Endpunkt**: Route in `router.go`, Handler in der Datei der Ressource, Logik im passenden Service,
-  SQL im Repository. Danach `docs/openapi.yaml` ergänzen.
-- **Zeiten** sind in der API immer RFC 3339 mit Zeitzone. Datum und Uhrzeit aus der App gelten
-  als Europe/Berlin (`domain.Berlin`).
-- **Geld** immer in Cent (`int`), nie als Kommazahl.
+1. GitHub-Repository übertragen, Variables und Secrets prüfen
+2. Zugang zu Server, Domain, Entra-App, Google-Projekt und Store-Konten übergeben
+3. Neuen SSH-Schlüssel hinterlegen, alte aus `/root/.ssh/authorized_keys` entfernen
+4. `IMPRESSUM_...` und `HOSTING` in `.env` ändern, dann `make up`
+5. AVV mit dem Hoster im Namen des neuen Betreibers abschließen
+6. Android-Keystore übergeben
 
-## Tests
+## Wenn etwas nicht geht
 
-```sh
-make test
-```
-
-Getestet sind die Fachlogik (`domain`), der Strecken-Cache und die Sicherheitsprüfungen der
-Konfiguration. SQL und Services brauchen eine Datenbank und sind (noch) nicht automatisch getestet.
-
-## Produktion
-
-Checkliste vor dem Livegang:
-
-- **Microsoft**: `MICROSOFT_TENANT_ID` auf die Tenant-ID der Schule setzen. Bei `organizations`
-  zusätzlich `MICROSOFT_ALLOWED_TENANT_IDS`, sonst lässt sich die Domain-Sperre umgehen.
-  Auch wenn Entra die Organisationen schon begrenzt: die Liste im Backend ist die zweite Absicherung,
-  falls die Einstellung im Portal einmal geändert wird.
-- **Entra-App-Registrierung**: Unter *Authentifizierung* „ID-Token (implizit)“ ausschalten. Die App meldet
-  sich per Auth-Code + PKCE an (`expo-auth-session`), der implizite Flow wird nicht gebraucht.
-- **`DEV_LOGIN` aus.** Der Server startet nicht, wenn es zusammen mit Microsoft aktiv ist.
-- **`CLIENT_IP_HEADER`**: hinter Cloudflare Tunnel `CF-Connecting-IP`, nur hinter nginx
-  `X-Real-IP` (dort `proxy_set_header X-Real-IP $remote_addr;`). Sonst sehen alle Nutzer
-  dieselbe Proxy-IP und teilen sich das Login-Limit. Die API selbst nur auf `127.0.0.1`
-  bzw. im internen Netz erreichbar machen, nicht direkt aus dem Internet.
-- **Google Routes**: In der Google Cloud ein Tageskontingent für die Routes API setzen.
-  Die API cacht Strecken 24 h und begrenzt auf 20 Abfragen pro Minute und Nutzer.
-- **HTTPS** macht der Reverse Proxy; die API selbst spricht nur HTTP.
-- **Datenbank**: `sslmode=require` in `DATABASE_URL`, regelmäßige Backups.
-- `LOG_FORMAT=json` für Log-Sammler. Request-Logs enthalten Pfad, Status und IP, aber keine
-  Query-Strings (die Suche enthält Ortsangaben).
-- **PostgreSQL** ab Version 10. Unter 13 legt die Migration die Extension `pgcrypto` an (für
-  `gen_random_uuid()`), dafür braucht der DB-Nutzer beim ersten `migrate-up` das Recht dazu.
-
-Die API räumt stündlich abgelaufene Sessions und Benachrichtigungen älter als 90 Tage auf.
-Beim Herunterfahren (SIGTERM) laufen offene Requests und Push-Versände noch zu Ende.
+| Problem | Lösung |
+|---|---|
+| Seite nicht erreichbar | `make status` und `make logs`. Stimmen `DOMAIN`, `BIND_IP` und der DNS-Eintrag? |
+| Kein HTTPS | `DOMAIN` muss auf den Server zeigen, Ports 80 und 443 müssen offen sein |
+| API startet nicht | `make logs`: meist fehlt `MICROSOFT_CLIENT_ID` oder `DEV_LOGIN` ist zusätzlich an |
+| Änderung in `.env` wirkt nicht | `make up` ausführen, `make restart` reicht nicht |
+| Microsoft meldet falsche Redirect-URI | Adresse in Entra genau wie im Browser eintragen |
+| Speicherplatz knapp | `docker system prune` |
+| `make update` fragt nach Passwort | privates Repository: auf dem Server einen Deploy-Key einrichten |
