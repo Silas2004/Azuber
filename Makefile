@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help server-setup env build up down restart status logs update \
+.PHONY: help server-setup env build up pruefen down restart status logs update \
 	backup restore migrate-up migrate-down db run web binary website test
 
 help: ## Diese Übersicht
@@ -17,11 +17,15 @@ env: ## .env mit zufälligem Datenbank-Passwort anlegen
 	@echo ".env angelegt. Jetzt anpassen: nano .env"
 
 build: ## Images bauen (nacheinander, das schont den Arbeitsspeicher)
-	docker compose build api
-	docker compose build web
+	docker compose build --pull api
+	docker compose build --pull web
 
-up: build ## Bauen und starten
+up: pruefen build ## Bauen und starten
 	docker compose up -d
+
+pruefen:
+	@if grep -q '^DEV_LOGIN=true' .env && grep -qE '^(COMPOSE_PROFILES=.*tunnel|BIND_IP=0\.0\.0\.0)' .env; then \
+		echo "Abbruch: DEV_LOGIN=true darf nicht öffentlich erreichbar sein."; exit 1; fi
 
 down: ## Stoppen, die Daten bleiben erhalten
 	docker compose down
@@ -37,6 +41,7 @@ logs: ## Logs live ansehen (Ende mit Strg+C)
 
 update: backup ## Sichern, neuen Stand holen und neu starten
 	git pull --ff-only
+	docker compose pull --ignore-buildable
 	$(MAKE) up
 	docker image prune -f
 
