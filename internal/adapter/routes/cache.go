@@ -7,8 +7,7 @@ import (
 	"time"
 )
 
-// Cached merkt sich Ergebnisse eines Estimators, damit dieselbe Strecke nicht bei jedem Aufruf
-// erneut (kostenpflichtig) bei Google abgefragt wird. Fehler werden nicht gecacht.
+// Cached merkt sich Strecken, damit jede nur einmal bei Google bezahlt wird.
 type Cached struct {
 	next    Estimator
 	ttl     time.Duration
@@ -24,7 +23,6 @@ type cacheEntry struct {
 	expires time.Time
 }
 
-// NewCached: ttl = wie lange ein Ergebnis gilt, maxSize = maximale Anzahl Strecken im Speicher.
 func NewCached(next Estimator, ttl time.Duration, maxSize int) *Cached {
 	return &Cached{next: next, ttl: ttl, maxSize: maxSize, now: time.Now, entries: map[string]cacheEntry{}}
 }
@@ -54,8 +52,6 @@ func (c *Cached) Estimate(ctx context.Context, origin, destination string) (Esti
 	return est, nil
 }
 
-// evict entfernt abgelaufene Einträge. Reicht das nicht, wird der Cache geleert –
-// einfacher als LRU und bei der Größe einer Schul-App völlig ausreichend.
 func (c *Cached) evict(now time.Time) {
 	for k, e := range c.entries {
 		if !now.Before(e.expires) {
@@ -67,7 +63,6 @@ func (c *Cached) evict(now time.Time) {
 	}
 }
 
-// cacheKey: Groß-/Kleinschreibung und doppelte Leerzeichen sollen keinen neuen Abruf auslösen.
 func cacheKey(s string) string {
 	return strings.ToLower(strings.Join(strings.Fields(s), " "))
 }

@@ -1,4 +1,4 @@
-// Package oidc prüft Microsoft-ID-Tokens (Entra ID) gegen die JWKS des Providers.
+// Package oidc prüft die Anmeldung über Microsoft.
 package oidc
 
 import (
@@ -16,14 +16,12 @@ func issuerURL(tenant string) string {
 	return "https://login.microsoftonline.com/" + tenant + "/v2.0"
 }
 
-// Microsoft prüft Signatur, Ablauf und Audience des ID-Tokens.
 type Microsoft struct {
 	verifier       *gooidc.IDTokenVerifier
-	multiTenant    bool     // "common"/"organizations": Issuer hängt vom Tenant des Tokens ab
-	allowedTenants []string // leer = alle Tenants
+	multiTenant    bool
+	allowedTenants []string
 }
 
-// NewMicrosoft: allowedTenants begrenzt bei Multi-Tenant, aus welchen Tenants Konten kommen dürfen.
 func NewMicrosoft(ctx context.Context, tenant, clientID string, allowedTenants []string) (*Microsoft, error) {
 	multi := tenant == "common" || tenant == "organizations"
 	if multi {
@@ -34,7 +32,7 @@ func NewMicrosoft(ctx context.Context, tenant, clientID string, allowedTenants [
 		return nil, fmt.Errorf("oidc discovery: %w", err)
 	}
 	return &Microsoft{
-		// Bei Multi-Tenant prüfen wir den Issuer selbst (siehe Verify).
+		// Bei Multi-Tenant prüfen wir den Issuer selbst, siehe Verify.
 		verifier:       provider.Verifier(&gooidc.Config{ClientID: clientID, SkipIssuerCheck: multi}),
 		multiTenant:    multi,
 		allowedTenants: allowedTenants,
@@ -47,7 +45,6 @@ type claims struct {
 	PreferredUsername string `json:"preferred_username"`
 }
 
-// Verify prüft das Token und liefert Issuer, Subject und E-Mail.
 func (m *Microsoft) Verify(ctx context.Context, rawIDToken string) (domain.Identity, error) {
 	tok, err := m.verifier.Verify(ctx, rawIDToken)
 	if err != nil {
@@ -65,7 +62,7 @@ func (m *Microsoft) Verify(ctx context.Context, rawIDToken string) (domain.Ident
 	}
 	email := c.Email
 	if email == "" {
-		email = c.PreferredUsername // bei Entra-Konten meist die UPN = Mailadresse
+		email = c.PreferredUsername
 	}
 	return domain.Identity{
 		Issuer:  tok.Issuer,

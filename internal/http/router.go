@@ -1,6 +1,4 @@
-// Package httpapi enthält Router und Middleware. Handler und DTOs liegen je Ressource
-// in eigenen Dateien (auth, me, vehicles, rides); Handler lesen nur die Eingabe, rufen den
-// Service auf und wandeln das Ergebnis in DTOs um. Fachliche Prüfungen passieren im Service.
+// Package httpapi enthält die Routen und Handler der API.
 package httpapi
 
 import (
@@ -19,12 +17,10 @@ import (
 	"github.com/Silas2004/Azuber/internal/service"
 )
 
-// Pinger: alles, womit /healthz die Datenbank prüfen kann.
 type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// Deps sind alle Abhängigkeiten, die main für die HTTP-Schicht zusammenbaut.
 type Deps struct {
 	Log            *slog.Logger
 	DB             Pinger
@@ -39,7 +35,6 @@ type Deps struct {
 	ClientIPHeader string
 }
 
-// Handler hält die Services für die Handler-Methoden.
 type Handler struct {
 	log      *slog.Logger
 	auth     *service.Auth
@@ -50,16 +45,13 @@ type Handler struct {
 	places   routes.Suggester
 }
 
-// NewRouter baut alle Routen und Middlewares der API.
 func NewRouter(d Deps) http.Handler {
 	h := &Handler{log: d.Log, auth: d.Auth, users: d.Users, vehicles: d.Vehicles,
 		rides: d.Rides, prices: d.Prices, places: d.Places}
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	// Client-IP fürs Rate Limit. Den Header glauben wir nur, wenn die Verbindung vom eigenen
-	// Rechner oder aus dem internen Netz kommt (cloudflared, nginx, Docker). Wer die API
-	// von außen direkt erreicht, kann ihn so nicht fälschen.
+	// Dem Header trauen wir nur, wenn die Verbindung aus dem internen Netz kommt.
 	if d.ClientIPHeader != "" {
 		r.Use(middleware.ClientIPFromHeader(d.ClientIPHeader, trustedProxyNets...))
 	} else {
@@ -69,7 +61,7 @@ func NewRouter(d Deps) http.Handler {
 	r.Use(middleware.Timeout(20 * time.Second))
 	r.Use(securityHeaders)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins: d.CORSOrigins, // Web-Version (Expo Web), Apps senden keinen Origin
+		AllowedOrigins: d.CORSOrigins,
 		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{"Authorization", "Content-Type"},
 		MaxAge:         600,
@@ -85,12 +77,11 @@ func NewRouter(d Deps) http.Handler {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	// API-Doku: http://localhost:8080/docs
 	r.Get("/docs", serveSwaggerUI)
 	r.Get("/docs/openapi.yaml", serveSpec)
 
 	r.Route("/api/v1", func(r chi.Router) {
-		// Login: Limit pro IP. Nicht zu streng, weil eine ganze Schule hinter einer IP sitzen kann.
+		// Nicht zu streng, weil eine ganze Schule hinter einer IP sitzen kann.
 		r.With(httprate.LimitBy(20, time.Minute, byIP, limitJSON)).Group(func(r chi.Router) {
 			r.Post("/auth/login", h.ok(h.login))
 			if d.DevLogin {
@@ -99,14 +90,11 @@ func NewRouter(d Deps) http.Handler {
 			}
 		})
 
-		// Alles Weitere nur mit gültiger Session.
 		r.Group(func(r chi.Router) {
 			r.Use(h.requireAuth)
-			// Limits pro Nutzer statt pro IP, damit sich Leute im selben Netz nicht gegenseitig ausbremsen.
 			r.Use(perUser(120))
 			googleAPI := perUser(20) // jeder Aufruf kostet bei Google Geld
-			// Anfragen und Stornieren schicken dem Fahrer je einen Push. Ein gemeinsamer Zähler für
-			// beide, sonst ließe sich der Fahrer im Wechsel anfragen/stornieren zuspammen.
+			// Ein gemeinsamer Zähler, damit man Fahrer nicht durch Anfragen und Stornieren zuspammen kann.
 			seatRequests := perUser(10)
 
 			r.Post("/auth/logout", h.noContent(h.logout))
@@ -128,17 +116,16 @@ func NewRouter(d Deps) http.Handler {
 
 			r.With(googleAPI).Get("/routes/estimate", h.ok(h.estimateRoute))
 			r.Get("/costs/estimate", h.ok(h.costEstimate))
-			// Wird beim Tippen aufgerufen (App wartet 300 ms nach dem letzten Zeichen), daher eigenes, höheres Limit.
 			r.With(perUser(60)).Get("/places/autocomplete", h.ok(h.autocomplete))
 
 			r.Get("/series", h.ok(h.listSeries))
 			r.Put("/series/{id}", h.noContent(h.updateSeries))
-			r.Delete("/series/{id}", h.noContent(h.endSeries)) // sagt alle kommenden Termine ab
+			r.Delete("/series/{id}", h.noContent(h.endSeries))
 
 			r.Get("/rides", h.ok(h.searchRides))
 			r.With(googleAPI).Post("/rides", h.created(h.offerRide))
 			r.Get("/rides/{id}", h.ok(h.getRide))
-			r.Delete("/rides/{id}", h.noContent(h.rideAction(h.cancelRide))) // ?series=true sagt die ganze Serie ab
+			r.Delete("/rides/{id}", h.noContent(h.rideAction(h.cancelRide)))
 			r.Get("/rides/{id}/participants", h.ok(h.participants))
 			r.With(seatRequests).Post("/rides/{id}/participants", h.noContent(h.rideAction(h.requestSeat)))
 			r.With(seatRequests).Delete("/rides/{id}/participants/me", h.noContent(h.rideAction(h.leaveRide)))
@@ -149,24 +136,20 @@ func NewRouter(d Deps) http.Handler {
 	return r
 }
 
-// trustedProxyNets: Loopback und private Netze, aus denen der Proxy verbindet.
 var trustedProxyNets = []string{
 	"127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
 }
 
-// byIP: Schlüssel fürs Rate Limit (IPv6 wird auf /64 zusammengefasst).
 func byIP(r *http.Request) (string, error) {
 	return httprate.CanonicalizeIP(middleware.GetClientIP(r.Context())), nil
 }
 
-// perUser begrenzt auf n Anfragen pro Minute und Nutzer (nur hinter requireAuth verwenden).
 func perUser(n int) func(http.Handler) http.Handler {
 	return httprate.LimitBy(n, time.Minute, func(r *http.Request) (string, error) {
 		return me(r).String(), nil
 	}, limitJSON)
 }
 
-// limitJSON: 429 im selben JSON-Format wie alle anderen Fehler.
 var limitJSON = httprate.WithLimitHandler(func(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusTooManyRequests, errorBody{"rate_limited", "Zu viele Anfragen. Bitte kurz warten.", ""})
 })

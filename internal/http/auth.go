@@ -1,7 +1,5 @@
 package httpapi
 
-// Anmeldung: Microsoft-Login, Dev-Login, Logout.
-
 import (
 	"net/http"
 )
@@ -11,7 +9,6 @@ type loginResponse struct {
 	User  userDTO `json:"user"`
 }
 
-// login: App schickt das Microsoft-ID-Token, wir antworten mit eigenem Session-Token.
 func (h *Handler) login(r *http.Request) (any, error) {
 	in, err := decode[struct {
 		IDToken string `json:"idToken"`
@@ -23,7 +20,6 @@ func (h *Handler) login(r *http.Request) (any, error) {
 	return loginResponse{token, toUser(user)}, err
 }
 
-// devLogin: Anmeldung nur mit Namen, für lokale Tests (DEV_LOGIN=true).
 func (h *Handler) devLogin(r *http.Request) (any, error) {
 	in, err := decode[struct {
 		Name string `json:"name"`

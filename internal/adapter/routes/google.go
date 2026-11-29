@@ -1,4 +1,4 @@
-// Package routes berechnet Distanz und Fahrzeit über die Google Routes API.
+// Package routes fragt Strecken und Adressen bei Google ab.
 package routes
 
 import (
@@ -20,7 +20,6 @@ type Estimate struct {
 	DurationS int
 }
 
-// Estimator berechnet Distanz und Fahrzeit zwischen zwei Adressen.
 type Estimator interface {
 	Estimate(ctx context.Context, origin, destination string) (Estimate, error)
 }
@@ -34,8 +33,6 @@ func NewGoogle(key string) *Google {
 	return &Google{key: key, client: &http.Client{Timeout: 8 * time.Second}}
 }
 
-// Estimate fragt die schnellste Autoroute ab. Wir lassen uns nur Distanz und Dauer liefern
-// (FieldMask), das hält die Antwort klein und die Kosten niedrig.
 func (g *Google) Estimate(ctx context.Context, origin, destination string) (Estimate, error) {
 	body, _ := json.Marshal(map[string]any{
 		"origin":       map[string]string{"address": origin},
@@ -80,7 +77,7 @@ func (g *Google) Estimate(ctx context.Context, origin, destination string) (Esti
 	return Estimate{DistanceM: out.Routes[0].DistanceMeters, DurationS: secs}, nil
 }
 
-// Fixed liefert feste Werte, wenn kein API-Key gesetzt ist (nur für lokale Entwicklung).
+// Fixed liefert feste Werte, wenn kein API-Key gesetzt ist.
 type Fixed struct{ Log *slog.Logger }
 
 func (f Fixed) Estimate(context.Context, string, string) (Estimate, error) {

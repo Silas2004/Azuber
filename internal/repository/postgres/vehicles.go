@@ -8,7 +8,6 @@ import (
 	"github.com/Silas2004/Azuber/internal/domain"
 )
 
-// vehicleCols: Spalten, die in domain.Vehicle landen.
 const vehicleCols = `id, owner_id, name, color, seats, fuel_type, consumption`
 
 func (s *Store) VehiclesByOwner(ctx context.Context, ownerID uuid.UUID) ([]domain.Vehicle, error) {
@@ -18,7 +17,6 @@ func (s *Store) VehiclesByOwner(ctx context.Context, ownerID uuid.UUID) ([]domai
 	return vs, err
 }
 
-// OwnVehicle liefert ein nicht gelöschtes Auto des Nutzers, sonst ErrNotFound.
 func (s *Store) OwnVehicle(ctx context.Context, ownerID, id uuid.UUID) (domain.Vehicle, error) {
 	var v domain.Vehicle
 	err := s.get(ctx, &v, `SELECT `+vehicleCols+` FROM vehicles
@@ -44,14 +42,13 @@ func (s *Store) UpdateVehicle(ctx context.Context, v domain.Vehicle) (domain.Veh
 	return out, err
 }
 
-// DeleteVehicle löscht weich (deleted_at), alte Fahrten behalten ihr Auto.
+// Nur als gelöscht markieren, alte Fahrten brauchen das Auto noch.
 func (s *Store) DeleteVehicle(ctx context.Context, ownerID, id uuid.UUID) error {
 	return s.execOne(ctx,
 		`UPDATE vehicles SET deleted_at = now() WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL`,
 		id, ownerID)
 }
 
-// HasUpcomingRides: Ein Auto mit geplanten Fahrten darf nicht gelöscht werden.
 func (s *Store) HasUpcomingRides(ctx context.Context, vehicleID uuid.UUID) (bool, error) {
 	var ok bool
 	err := s.get(ctx, &ok, `SELECT EXISTS (SELECT 1 FROM rides

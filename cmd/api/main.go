@@ -20,11 +20,10 @@ import (
 	"github.com/Silas2004/Azuber/internal/service"
 )
 
-// main startet die azuber-API: Konfiguration laden, DB verbinden, HTTP-Server starten.
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	if os.Getenv("LOG_FORMAT") == "json" {
-		log = slog.New(slog.NewJSONHandler(os.Stdout, nil)) // für Log-Sammler in Produktion
+		log = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	}
 	if err := run(log); err != nil {
 		log.Error("startup", "err", err)
@@ -33,17 +32,15 @@ func main() {
 }
 
 func run(log *slog.Logger) error {
-	_ = godotenv.Load() // .env ist optional, in Produktion kommen die Variablen von außen
+	_ = godotenv.Load() // .env ist optional
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 
-	// ctx endet bei Strg+C / SIGTERM, dann fährt der Server sauber herunter.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Datenbank verbinden. Open prüft die Verbindung sofort, damit Fehler beim Start auffallen.
 	db, err := postgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -51,7 +48,6 @@ func run(log *slog.Logger) error {
 	defer db.Close()
 	store := postgres.New(db)
 
-	// Externe Adapter. Ohne Keys laufen Ersatzlösungen (nur Dev-Login bzw. feste Strecke).
 	var verifier service.IDTokenVerifier
 	if cfg.MicrosoftClientID != "" {
 		ms, err := oidc.NewMicrosoft(ctx, cfg.MicrosoftTenantID, cfg.MicrosoftClientID, cfg.AllowedTenantIDs)
@@ -64,7 +60,6 @@ func run(log *slog.Logger) error {
 	var places routes.Suggester = routes.Fixed{Log: log}
 	if cfg.GoogleRoutesAPIKey != "" {
 		google := routes.NewGoogle(cfg.GoogleRoutesAPIKey)
-		// Strecken ändern sich selten: 24 h cachen spart Google-Kosten.
 		estimator = routes.NewCached(google, 24*time.Hour, 5000)
 		places = google
 	}
@@ -100,11 +95,10 @@ func run(log *slog.Logger) error {
 
 	select {
 	case err := <-serveErr:
-		return err // z. B. Port belegt
+		return err
 	case <-ctx.Done():
 	}
 
-	// Herunterfahren: erst laufende Requests beenden lassen, dann noch ausstehende Pushes.
 	log.Info("fahre herunter")
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -115,10 +109,8 @@ func run(log *slog.Logger) error {
 	return nil
 }
 
-// NotificationRetention: Benachrichtigungen älter als das werden gelöscht.
 const NotificationRetention = 90 * 24 * time.Hour
 
-// cleanup löscht einmal pro Stunde abgelaufene Sessions und alte Benachrichtigungen.
 func cleanup(ctx context.Context, store *postgres.Store, log *slog.Logger) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()

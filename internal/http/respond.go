@@ -14,11 +14,6 @@ import (
 	"github.com/Silas2004/Azuber/internal/domain"
 )
 
-// ---------- Handler-Adapter ----------
-//
-// Handler geben nur (Antwort, Fehler) zurück. Das Schreiben von JSON,
-// Statuscodes und Fehlern passiert zentral hier, nicht in jedem Handler.
-
 type (
 	endpoint func(r *http.Request) (any, error)
 	action   func(r *http.Request) error
@@ -38,7 +33,6 @@ func (h *Handler) respond(status int, fn endpoint) http.HandlerFunc {
 	}
 }
 
-// noContent antwortet mit 204, wenn die Aktion klappt.
 func (h *Handler) noContent(fn action) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := fn(r); err != nil {
@@ -49,16 +43,12 @@ func (h *Handler) noContent(fn action) http.HandlerFunc {
 	}
 }
 
-// ---------- Ein- und Ausgabe ----------
-
-// writeJSON schreibt v als JSON mit Statuscode.
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// decode liest den JSON-Body (max. 1 MB). Unbekannte Felder sind ein Fehler, damit Tippfehler auffallen.
 func decode[T any](r *http.Request) (T, error) {
 	var v T
 	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
@@ -69,7 +59,6 @@ func decode[T any](r *http.Request) (T, error) {
 	return v, nil
 }
 
-// uuidParam liest eine UUID aus dem Pfad. Ungültige IDs behandeln wir wie "nicht gefunden".
 func uuidParam(r *http.Request, name string) (uuid.UUID, error) {
 	id, err := uuid.Parse(chi.URLParam(r, name))
 	if err != nil {
@@ -78,7 +67,6 @@ func uuidParam(r *http.Request, name string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// mapSlice wandelt eine Liste von Domain-Objekten in DTOs um (nie nil, damit JSON [] statt null liefert).
 func mapSlice[T, U any](in []T, fn func(T) U) []U {
 	out := make([]U, len(in))
 	for i, v := range in {
@@ -87,11 +75,9 @@ func mapSlice[T, U any](in []T, fn func(T) U) []U {
 	return out
 }
 
-// ---------- Fehler ----------
-
 type errorBody struct {
-	Error   string `json:"error"`   // Fehlercode
-	Message string `json:"message"` // Anzeigetext
+	Error   string `json:"error"`
+	Message string `json:"message"`
 	Field   string `json:"field,omitempty"`
 }
 
@@ -102,7 +88,6 @@ type errorMapping struct {
 	msg    string
 }
 
-// errorTable wird einmal angelegt und nicht bei jedem Fehler neu gebaut.
 var errorTable = []errorMapping{
 	{domain.ErrNotFound, 404, "not_found", "Nicht gefunden."},
 	{domain.ErrVehicleNotFound, 422, "vehicle_not_found", "Fahrzeug nicht gefunden."},
@@ -120,8 +105,6 @@ var errorTable = []errorMapping{
 	{domain.ErrRoutingFailed, 502, "routing_failed", "Die Strecke konnte nicht berechnet werden. Prüfe Start und Ziel."},
 }
 
-// writeError übersetzt einen Fehler in eine JSON-Antwort. Unbekannte Fehler werden geloggt
-// und als 500 ohne Details beantwortet, damit keine Interna nach außen gehen.
 func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	var ve *domain.ValidationError
 	if errors.As(err, &ve) {
@@ -141,14 +124,10 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	writeJSON(w, http.StatusInternalServerError, errorBody{"internal", "Da ist etwas schiefgelaufen.", ""})
 }
 
-// ---------- Einheiten ----------
-
-// km, minutes, round1: Einheiten für die Anzeige (DB speichert Meter und Sekunden).
 func km(meters int) float64    { return round1(float64(meters) / 1000) }
 func minutes(secs int) int     { return int(math.Round(float64(secs) / 60)) }
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
-// ptr liefert einen Zeiger auf v, wenn valid, sonst nil (JSON: null).
 func ptr[T any](v T, valid bool) *T {
 	if !valid {
 		return nil

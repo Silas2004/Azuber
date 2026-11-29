@@ -1,7 +1,5 @@
 package httpapi
 
-// Profil, Statistik, Push-Tokens und Benachrichtigungen des angemeldeten Nutzers.
-
 import (
 	"net/http"
 	"time"
@@ -22,7 +20,6 @@ func toUser(u domain.User) userDTO {
 	return userDTO{ID: u.ID, DisplayName: u.DisplayName, PushEnabled: u.PushEnabled}
 }
 
-// statsDTO: Kennzahlen auf dem Profil-Screen.
 type statsDTO struct {
 	SharedRides      int     `json:"sharedRides"`
 	SharedThisMonth  int     `json:"sharedThisMonth"`
@@ -38,7 +35,6 @@ func toStats(s domain.Stats) statsDTO {
 	}
 }
 
-// notificationDTO: Eintrag in der Glocke.
 type notificationDTO struct {
 	ID        uuid.UUID               `json:"id"`
 	Kind      domain.NotificationKind `json:"kind"`
@@ -57,14 +53,11 @@ func toNotification(n domain.Notification) notificationDTO {
 	}
 }
 
-// ---------- Handler ----------
-
 func (h *Handler) getMe(r *http.Request) (any, error) {
 	u, err := h.users.Me(r.Context(), me(r))
 	return toUser(u), err
 }
 
-// patchMe ändert nur die mitgeschickten Felder (fehlt = unverändert).
 func (h *Handler) patchMe(r *http.Request) (any, error) {
 	in, err := decode[struct {
 		DisplayName *string `json:"displayName"`
@@ -87,7 +80,6 @@ func (h *Handler) stats(r *http.Request) (any, error) {
 	return toStats(s), err
 }
 
-// addPushToken registriert das Expo-Push-Token des Geräts.
 func (h *Handler) addPushToken(r *http.Request) error {
 	in, err := decode[struct {
 		Token    string `json:"token"`
@@ -109,7 +101,6 @@ func (h *Handler) removePushToken(r *http.Request) error {
 	return h.users.RemovePushToken(r.Context(), me(r), in.Token)
 }
 
-// notifications liefert die letzten Benachrichtigungen und die Zahl der ungelesenen.
 func (h *Handler) notifications(r *http.Request) (any, error) {
 	list, unread, err := h.users.Notifications(r.Context(), me(r))
 	return map[string]any{"items": mapSlice(list, toNotification), "unread": unread}, err

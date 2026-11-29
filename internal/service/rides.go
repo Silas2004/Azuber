@@ -1,6 +1,3 @@
-// Package service enthält die Anwendungsfälle ("Fahrt anbieten", "Platz anfragen" …).
-// Ein Service prüft Rechte, ruft die Domain-Regeln auf, speichert über postgres.Store
-// und verschickt Benachrichtigungen. Er kennt kein HTTP.
 package service
 
 import (
@@ -19,7 +16,6 @@ import (
 	"github.com/Silas2004/Azuber/internal/repository/postgres"
 )
 
-// Rides: Fahrten anbieten, suchen, absagen, Plätze anfragen/bestätigen und bewerten.
 type Rides struct {
 	store    *postgres.Store
 	routes   routes.Estimator
@@ -31,23 +27,19 @@ func NewRides(store *postgres.Store, est routes.Estimator, n *Notifier) *Rides {
 	return &Rides{store: store, routes: est, notifier: n, now: time.Now}
 }
 
-// --- Fahrt anbieten ---
-
-// OfferInput sind die Eingaben aus dem Assistenten "Fahrt anbieten".
 type OfferInput struct {
 	VehicleID         uuid.UUID
 	Start             string
 	StartDetail       string
 	Destination       string
 	DestinationDetail string
-	Date              string // YYYY-MM-DD, (erster) Tag
-	ArrivalTime       string // HH:MM, gewünschte Ankunft
+	Date              string
+	ArrivalTime       string
 	Seats             int
-	Weekdays          []int  // leer = einmalige Fahrt, sonst Serie (1 = Mo … 7 = So)
-	Until             string // YYYY-MM-DD, letztes Datum der Serie
+	Weekdays          []int
+	Until             string
 }
 
-// normalize entfernt Leerzeichen am Rand und prüft die Textlängen.
 func (in *OfferInput) normalize() error {
 	for _, s := range []*string{&in.Start, &in.StartDetail, &in.Destination, &in.DestinationDetail} {
 		*s = strings.TrimSpace(*s)
@@ -68,10 +60,8 @@ func runesBetween(s string, lo, hi int) bool {
 	return n >= lo && n <= hi
 }
 
-// berlinTime formatiert einen Zeitpunkt für Benachrichtigungen, z. B. "24.12. um 08:15".
 func berlinTime(t time.Time) string { return t.In(domain.Berlin).Format("02.01. um 15:04") }
 
-// ensureSeatFree prüft innerhalb der Transaktion (Fahrt ist gesperrt), ob noch ein Platz frei ist.
 func ensureSeatFree(ctx context.Context, tx *postgres.Store, ride domain.Ride) error {
 	taken, err := tx.CountConfirmed(ctx, ride.ID)
 	if err != nil {
@@ -83,7 +73,6 @@ func ensureSeatFree(ctx context.Context, tx *postgres.Store, ride domain.Ride) e
 	return nil
 }
 
-// Estimate liefert Distanz und Fahrzeit für den Assistenten "Fahrt anbieten".
 func (s *Rides) Estimate(ctx context.Context, start, destination string) (routes.Estimate, error) {
 	if strings.TrimSpace(start) == "" || strings.TrimSpace(destination) == "" {
 		return routes.Estimate{}, domain.Invalid("start", "Start und Ziel angeben")
@@ -91,7 +80,6 @@ func (s *Rides) Estimate(ctx context.Context, start, destination string) (routes
 	return s.routes.Estimate(ctx, start, destination)
 }
 
-// Offer legt eine einzelne Fahrt oder eine Serie mit allen Fahrten an. Gibt die IDs zurück.
 func (s *Rides) Offer(ctx context.Context, me uuid.UUID, in OfferInput) ([]uuid.UUID, error) {
 	if err := in.normalize(); err != nil {
 		return nil, err
@@ -114,7 +102,6 @@ func (s *Rides) Offer(ctx context.Context, me uuid.UUID, in OfferInput) ([]uuid.
 		return nil, domain.Invalid("arrivalTime", "Uhrzeit im Format HH:MM")
 	}
 
-	// Liste der Tage bestimmen: einmalig oder Serie.
 	days := []time.Time{first}
 	var weekdays domain.Weekdays
 	var until time.Time
@@ -140,7 +127,7 @@ func (s *Rides) Offer(ctx context.Context, me uuid.UUID, in OfferInput) ([]uuid.
 	var slots []slot
 	for _, d := range days {
 		arr := time.Date(d.Year(), d.Month(), d.Day(), clock.Hour(), clock.Minute(), 0, 0, domain.Berlin)
-		// Auf volle Minuten abrunden: Google liefert Sekunden, angezeigt wird HH:MM.
+		// Google liefert Sekunden, angezeigt wird HH:MM.
 		dep := arr.Add(-time.Duration(est.DurationS) * time.Second).Truncate(time.Minute)
 		if dep.After(now) {
 			slots = append(slots, slot{dep, arr})
@@ -186,17 +173,13 @@ func (s *Rides) Offer(ctx context.Context, me uuid.UUID, in OfferInput) ([]uuid.
 	return ids, err
 }
 
-// --- Lesen ---
-
-// SearchInput: Filter der Fahrtsuche.
 type SearchInput struct {
 	Start, Destination string
-	From               time.Time // Default: jetzt
-	Days               int       // Fenster ab From, Default 7
+	From               time.Time
+	Days               int
 	MinSeats           int
 }
 
-// Search findet Fahrten anderer Fahrer, nie in der Vergangenheit, höchstens 31 Tage ab From.
 func (s *Rides) Search(ctx context.Context, me uuid.UUID, in SearchInput) ([]domain.RideView, error) {
 	now := s.now()
 	if in.From.IsZero() {
@@ -224,7 +207,6 @@ type MyRides struct {
 	AsPassenger []domain.RideView
 }
 
-// Mine liefert eigene Fahrten der letzten 7 Tage und der Zukunft (für "Meine Fahrten" und Bewerten).
 func (s *Rides) Mine(ctx context.Context, me uuid.UUID) (MyRides, error) {
 	since := s.now().AddDate(0, 0, -7)
 	d, err := s.store.RidesAsDriver(ctx, me, since)
@@ -235,9 +217,6 @@ func (s *Rides) Mine(ctx context.Context, me uuid.UUID) (MyRides, error) {
 	return MyRides{AsDriver: d, AsPassenger: p}, err
 }
 
-// --- Absagen ---
-
-// Cancel: Fahrer sagt eine Fahrt ab, alle aktiven Mitfahrer werden benachrichtigt.
 func (s *Rides) Cancel(ctx context.Context, me, rideID uuid.UUID) error {
 	var notify []uuid.UUID
 	var ride domain.Ride
@@ -256,8 +235,6 @@ func (s *Rides) Cancel(ctx context.Context, me, rideID uuid.UUID) error {
 	return err
 }
 
-// CancelSeries sagt alle zukünftigen Fahrten der Serie ab, zu der rideID gehört. Alles oder
-// nichts (eine Transaktion), und jeder Mitfahrer bekommt nur eine Nachricht statt einer pro Termin.
 func (s *Rides) CancelSeries(ctx context.Context, me, rideID uuid.UUID) error {
 	var notify map[uuid.UUID]struct{}
 	isSeries := false
@@ -267,7 +244,7 @@ func (s *Rides) CancelSeries(ctx context.Context, me, rideID uuid.UUID) error {
 			return err
 		}
 		if !ride.SeriesID.Valid {
-			return nil // einzelne Fahrt: normales Cancel nach der Transaktion
+			return nil
 		}
 		isSeries = true
 		notify, _, err = s.cancelSeriesLocked(ctx, tx, me, ride.SeriesID.UUID)
@@ -283,8 +260,6 @@ func (s *Rides) CancelSeries(ctx context.Context, me, rideID uuid.UUID) error {
 	return nil
 }
 
-// cancelLocked sperrt die Fahrt, prüft den Fahrer und sagt sie ab. Gibt die zu
-// benachrichtigenden Mitfahrer zurück (leer, wenn die Fahrt schon abgesagt war).
 func (s *Rides) cancelLocked(ctx context.Context, tx *postgres.Store, me, rideID uuid.UUID) (domain.Ride, []uuid.UUID, error) {
 	ride, err := s.lockOwnRide(ctx, tx, me, rideID)
 	if err != nil || ride.Status == domain.RideCancelled {
@@ -300,7 +275,6 @@ func (s *Rides) cancelLocked(ctx context.Context, tx *postgres.Store, me, rideID
 	return ride, notify, tx.SetRideStatus(ctx, rideID, domain.RideCancelled)
 }
 
-// lockOwnRide sperrt die Fahrt und prüft, dass me der Fahrer ist.
 func (s *Rides) lockOwnRide(ctx context.Context, tx *postgres.Store, me, rideID uuid.UUID) (domain.Ride, error) {
 	ride, err := tx.LockRide(ctx, rideID)
 	if err != nil {
@@ -312,9 +286,6 @@ func (s *Rides) lockOwnRide(ctx context.Context, tx *postgres.Store, me, rideID 
 	return ride, nil
 }
 
-// --- Teilnahme ---
-
-// RequestSeat: Mitfahrer fragt einen Platz an. Der Fahrer bestätigt danach.
 func (s *Rides) RequestSeat(ctx context.Context, me, rideID uuid.UUID) error {
 	var driver uuid.UUID
 	var name string
@@ -355,7 +326,6 @@ func (s *Rides) RequestSeat(ctx context.Context, me, rideID uuid.UUID) error {
 	return err
 }
 
-// LeaveRide: Mitfahrer storniert seine Anfrage bzw. seinen Platz, nur vor der Abfahrt.
 func (s *Rides) LeaveRide(ctx context.Context, me, rideID uuid.UUID) error {
 	var driver uuid.UUID
 	var name string
@@ -387,8 +357,7 @@ func (s *Rides) LeaveRide(ctx context.Context, me, rideID uuid.UUID) error {
 	return err
 }
 
-// Decide: Fahrer bestätigt oder lehnt eine Anfrage ab, nur vor der Abfahrt. Sonst könnte er
-// bestätigte Mitfahrer nachträglich ablehnen und so ihre Bewertung verhindern.
+// Nur vor der Abfahrt, sonst ließe sich eine Bewertung nachträglich verhindern.
 func (s *Rides) Decide(ctx context.Context, me, rideID, passenger uuid.UUID, accept bool) error {
 	var ride domain.Ride
 	err := s.store.InTx(ctx, func(tx *postgres.Store) error {
@@ -432,7 +401,6 @@ func (s *Rides) Decide(ctx context.Context, me, rideID, passenger uuid.UUID, acc
 	return nil
 }
 
-// Participants sieht nur der Fahrer vollständig, Mitfahrer sehen die bestätigten.
 func (s *Rides) Participants(ctx context.Context, me, rideID uuid.UUID) ([]domain.Participation, error) {
 	ride, err := s.store.RideView(ctx, me, rideID)
 	if err != nil {
@@ -448,9 +416,6 @@ func (s *Rides) Participants(ctx context.Context, me, rideID uuid.UUID) ([]domai
 	return slices.DeleteFunc(all, func(p domain.Participation) bool { return p.Status != domain.PartConfirmed }), nil
 }
 
-// --- Bewertung ---
-
-// Rate: nur bestätigte Mitfahrer, nur nach Ankunft, nur einmal pro Fahrt.
 func (s *Rides) Rate(ctx context.Context, me, rideID uuid.UUID, stars int, comment string) error {
 	if stars < 1 || stars > 5 {
 		return domain.Invalid("stars", "1 bis 5 Sterne")

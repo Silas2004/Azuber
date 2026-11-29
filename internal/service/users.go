@@ -11,7 +11,6 @@ import (
 	"github.com/Silas2004/Azuber/internal/repository/postgres"
 )
 
-// Users: Profil, Push-Tokens, Statistik und Benachrichtigungen des angemeldeten Nutzers.
 type Users struct {
 	store    *postgres.Store
 	prices   domain.FuelPrices
@@ -26,13 +25,11 @@ func (s *Users) Me(ctx context.Context, me uuid.UUID) (domain.User, error) {
 	return s.store.UserByID(ctx, me)
 }
 
-// ProfileUpdate: nil = Feld nicht ändern.
 type ProfileUpdate struct {
 	DisplayName *string
 	PushEnabled *bool
 }
 
-// UpdateProfile ändert Name und/oder Push-Einstellung in einer Transaktion.
 func (s *Users) UpdateProfile(ctx context.Context, me uuid.UUID, in ProfileUpdate) (domain.User, error) {
 	err := s.store.InTx(ctx, func(tx *postgres.Store) error {
 		if in.DisplayName != nil {
@@ -55,9 +52,6 @@ func (s *Users) UpdateProfile(ctx context.Context, me uuid.UUID, in ProfileUpdat
 	return s.store.UserByID(ctx, me)
 }
 
-// DeleteAccount löscht das Konto mit allen Daten (DSGVO Art. 17). Wer bei einer noch
-// geplanten Fahrt betroffen ist, wird vorher benachrichtigt: Mitfahrer, wenn ihr Fahrer
-// das Konto löscht, und Fahrer, wenn ein Mitfahrer wegfällt.
 func (s *Users) DeleteAccount(ctx context.Context, me uuid.UUID) error {
 	var name string
 	var passengers, drivers []uuid.UUID
@@ -81,7 +75,6 @@ func (s *Users) DeleteAccount(ctx context.Context, me uuid.UUID) error {
 	if name == "" {
 		name = "Ein Nutzer"
 	}
-	// Ohne RideID: Die Fahrten des gelöschten Nutzers gibt es nicht mehr.
 	s.notifier.Notify(ctx, passengers, Notice{
 		Kind: domain.NotifyRideCancelled, Title: "Fahrten abgesagt",
 		Body: name + " hat das Konto gelöscht. Die geplanten Fahrten finden nicht statt.",
@@ -93,7 +86,6 @@ func (s *Users) DeleteAccount(ctx context.Context, me uuid.UUID) error {
 	return nil
 }
 
-// RegisterPushToken speichert das Expo-Token eines Geräts.
 func (s *Users) RegisterPushToken(ctx context.Context, me uuid.UUID, token, platform string) error {
 	if !push.IsExpoToken(token) {
 		return domain.Invalid("token", "Kein gültiger Expo-Push-Token")
@@ -108,7 +100,6 @@ func (s *Users) RemovePushToken(ctx context.Context, me uuid.UUID, token string)
 	return s.store.DeletePushToken(ctx, me, token)
 }
 
-// Stats berechnet die Profil-Kennzahlen aus allen vergangenen Fahrten.
 func (s *Users) Stats(ctx context.Context, me uuid.UUID) (domain.Stats, error) {
 	rides, err := s.store.PastRidesFor(ctx, me)
 	if err != nil {
@@ -119,7 +110,6 @@ func (s *Users) Stats(ctx context.Context, me uuid.UUID) (domain.Stats, error) {
 	return st, err
 }
 
-// Notifications: die letzten 50 und die Zahl der ungelesenen.
 func (s *Users) Notifications(ctx context.Context, me uuid.UUID) ([]domain.Notification, int, error) {
 	list, err := s.store.Notifications(ctx, me, 50)
 	if err != nil {

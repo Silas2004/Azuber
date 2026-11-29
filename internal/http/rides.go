@@ -1,7 +1,5 @@
 package httpapi
 
-// Fahrten suchen, anbieten, mitfahren, bewerten sowie Strecken- und Kostenschätzung.
-
 import (
 	"net/http"
 	"strconv"
@@ -14,25 +12,22 @@ import (
 	"github.com/Silas2004/Azuber/internal/service"
 )
 
-// driverDTO: Fahrer-Infos auf der Fahrtkarte.
 type driverDTO struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
-	Rating *float64  `json:"rating"` // null = noch keine Bewertung
+	Rating *float64  `json:"rating"`
 	Trips  int       `json:"trips"`
 }
 
-// rideVehicleDTO: was Mitfahrer zum Erkennen des Autos brauchen.
 type rideVehicleDTO struct {
 	Color string `json:"color"`
 }
 
-// rideDTO: eine Fahrt aus Sicht des angemeldeten Nutzers (isDriver, myStatus).
 type rideDTO struct {
 	ID                uuid.UUID         `json:"id"`
 	Status            domain.RideStatus `json:"status"`
 	Recurring         bool              `json:"recurring"`
-	SeriesID          *uuid.UUID        `json:"seriesId"` // nur für den Fahrer, sonst null
+	SeriesID          *uuid.UUID        `json:"seriesId"`
 	DepartureAt       time.Time         `json:"departureAt"`
 	ArrivalAt         time.Time         `json:"arrivalAt"`
 	Start             string            `json:"start"`
@@ -47,7 +42,7 @@ type rideDTO struct {
 	Vehicle           rideVehicleDTO    `json:"vehicle"`
 	Driver            driverDTO         `json:"driver"`
 	IsDriver          bool              `json:"isDriver"`
-	MyStatus          *string           `json:"myStatus"` // angefragt | bestaetigt | abgelehnt | storniert | null
+	MyStatus          *string           `json:"myStatus"`
 }
 
 func toRide(r domain.RideView, me uuid.UUID, prices domain.FuelPrices) rideDTO {
@@ -70,13 +65,11 @@ func toRide(r domain.RideView, me uuid.UUID, prices domain.FuelPrices) rideDTO {
 	}
 }
 
-// toRides wandelt eine Liste Fahrten für den angemeldeten Nutzer um.
 func (h *Handler) toRides(r *http.Request, list []domain.RideView) []rideDTO {
 	uid := me(r)
 	return mapSlice(list, func(v domain.RideView) rideDTO { return toRide(v, uid, h.prices) })
 }
 
-// participantDTO: ein Mitfahrer in der Teilnehmerliste einer Fahrt.
 type participantDTO struct {
 	UserID    uuid.UUID                  `json:"userId"`
 	Name      string                     `json:"name"`
@@ -88,9 +81,6 @@ func toParticipant(p domain.Participation) participantDTO {
 	return participantDTO{p.UserID, p.DisplayName, p.Status, p.UpdatedAt}
 }
 
-// ---------- Handler ----------
-
-// searchRides: Query-Parameter start, destination, from (RFC3339), days, minSeats.
 func (h *Handler) searchRides(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	in := service.SearchInput{Start: q.Get("start"), Destination: q.Get("destination")}
@@ -107,7 +97,6 @@ func (h *Handler) searchRides(r *http.Request) (any, error) {
 	return h.toRides(r, list), err
 }
 
-// myRides: eigene Fahrten getrennt nach Fahrer und Mitfahrer.
 func (h *Handler) myRides(r *http.Request) (any, error) {
 	m, err := h.rides.Mine(r.Context(), me(r))
 	return map[string]any{
@@ -116,7 +105,6 @@ func (h *Handler) myRides(r *http.Request) (any, error) {
 	}, err
 }
 
-// offerRide legt eine einmalige Fahrt oder eine Serie (weekdays gesetzt) an.
 func (h *Handler) offerRide(r *http.Request) (any, error) {
 	in, err := decode[struct {
 		VehicleID         uuid.UUID `json:"vehicleId"`
@@ -146,7 +134,6 @@ func (h *Handler) getRide(r *http.Request) (any, error) {
 	return toRide(ride, me(r), h.prices), err
 }
 
-// rideAction: Aktion ohne Body auf /rides/{id}/…, z. B. Platz anfragen.
 func (h *Handler) rideAction(fn func(r *http.Request, me, rideID uuid.UUID) error) action {
 	return func(r *http.Request) error {
 		id, err := uuidParam(r, "id")
@@ -172,7 +159,6 @@ func (h *Handler) leaveRide(r *http.Request, me, id uuid.UUID) error {
 	return h.rides.LeaveRide(r.Context(), me, id)
 }
 
-// participants: Fahrer sieht alle Anfragen, Mitfahrer nur die bestätigten.
 func (h *Handler) participants(r *http.Request) (any, error) {
 	id, err := uuidParam(r, "id")
 	if err != nil {
@@ -182,7 +168,6 @@ func (h *Handler) participants(r *http.Request) (any, error) {
 	return mapSlice(list, toParticipant), err
 }
 
-// decide: Fahrer setzt eine Anfrage auf "bestaetigt" oder "abgelehnt".
 func (h *Handler) decide(r *http.Request) error {
 	rideID, err := uuidParam(r, "id")
 	if err != nil {
@@ -204,7 +189,6 @@ func (h *Handler) decide(r *http.Request) error {
 	return h.rides.Decide(r.Context(), me(r), rideID, userID, in.Status == domain.PartConfirmed)
 }
 
-// rate: Mitfahrer bewertet den Fahrer nach der Fahrt.
 func (h *Handler) rate(r *http.Request) error {
 	id, err := uuidParam(r, "id")
 	if err != nil {
@@ -220,9 +204,6 @@ func (h *Handler) rate(r *http.Request) error {
 	return h.rides.Rate(r.Context(), me(r), id, in.Stars, in.Comment)
 }
 
-// ---------- Serien ----------
-
-// seriesDTO: eine eigene regelmäßige Fahrt.
 type seriesDTO struct {
 	ID                uuid.UUID `json:"id"`
 	Start             string    `json:"start"`
@@ -258,7 +239,6 @@ func (h *Handler) listSeries(r *http.Request) (any, error) {
 	return mapSlice(list, toSeries), err
 }
 
-// updateSeries: Uhrzeit, Plätze, Wochentage und Enddatum ändern. Gilt für alle kommenden Termine.
 func (h *Handler) updateSeries(r *http.Request) error {
 	id, err := uuidParam(r, "id")
 	if err != nil {
@@ -284,16 +264,12 @@ func (h *Handler) endSeries(r *http.Request) error {
 	return h.rides.EndSeries(r.Context(), me(r), id)
 }
 
-// ---------- Kosten & Strecke ----------
-
-// estimateRoute: Distanz und Fahrzeit für den Assistenten "Fahrt anbieten".
 func (h *Handler) estimateRoute(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	est, err := h.rides.Estimate(r.Context(), q.Get("start"), q.Get("destination"))
 	return map[string]any{"distanceKm": km(est.DistanceM), "durationMin": minutes(est.DurationS)}, err
 }
 
-// autocomplete: Adressvorschläge für Start/Ziel. Unter 3 Zeichen fragen wir Google gar nicht erst.
 func (h *Handler) autocomplete(r *http.Request) (any, error) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len([]rune(q)) < 3 || len(q) > 200 {
@@ -301,14 +277,13 @@ func (h *Handler) autocomplete(r *http.Request) (any, error) {
 	}
 	list, err := h.places.Suggest(r.Context(), q)
 	if err != nil {
-		// Vorschläge sind nur eine Hilfe: bei Google-Fehlern loggen und leer antworten.
+		// Vorschläge sind nur eine Hilfe, bei Fehlern kommt eine leere Liste.
 		h.log.Warn("autocomplete fehlgeschlagen", "err", err)
 		return []string{}, nil
 	}
 	return list, nil
 }
 
-// costEstimate: Spritgeld-Rechner. distanceKm, persons, consumption, fuelType.
 func (h *Handler) costEstimate(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	dist, err1 := strconv.ParseFloat(q.Get("distanceKm"), 64)

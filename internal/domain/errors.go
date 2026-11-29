@@ -2,7 +2,6 @@ package domain
 
 import "errors"
 
-// Fachliche Fehler. Die HTTP-Schicht übersetzt sie in Statuscode und Anzeigetext (siehe respond.go).
 var (
 	ErrNotFound           = errors.New("not found")
 	ErrVehicleNotFound    = errors.New("vehicle not found")
@@ -20,8 +19,6 @@ var (
 	ErrRoutingFailed      = errors.New("route could not be calculated")
 )
 
-// ValidationError: eine Eingabe ist ungültig. Field nennt das betroffene JSON-Feld,
-// damit die App den Fehler direkt am Eingabefeld anzeigen kann.
 type ValidationError struct {
 	Field   string
 	Message string
@@ -29,5 +26,4 @@ type ValidationError struct {
 
 func (e *ValidationError) Error() string { return e.Field + ": " + e.Message }
 
-// Invalid erzeugt einen ValidationError.
 func Invalid(field, msg string) error { return &ValidationError{Field: field, Message: msg} }

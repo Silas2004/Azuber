@@ -13,8 +13,7 @@ import (
 	"github.com/Silas2004/Azuber/internal/domain"
 )
 
-// requestLog schreibt pro Anfrage eine Zeile über slog (also auch als JSON bei LOG_FORMAT=json).
-// Ohne Query-String: Die Suche enthält Start und Ziel, also Ortsangaben der Nutzer.
+// Ohne Query-String, weil die Suche Ortsangaben enthält.
 func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -23,7 +22,7 @@ func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 			next.ServeHTTP(ww, r)
 			status := ww.Status()
 			if status == 0 {
-				status = http.StatusOK // Handler hat nur geschrieben, ohne WriteHeader
+				status = http.StatusOK
 			}
 			log.Info("request", "method", r.Method, "path", r.URL.Path, "status", status,
 				"bytes", ww.BytesWritten(), "ms", time.Since(start).Milliseconds(),
@@ -32,12 +31,10 @@ func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
-// ctxKey: eigener Typ, damit der Context-Key mit keinem anderen Paket kollidiert.
 type ctxKey int
 
 const userKey ctxKey = iota
 
-// requireAuth prüft das Bearer-Token und legt die User-ID im Request-Context ab.
 func (h *Handler) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := bearer(r)
@@ -54,7 +51,6 @@ func (h *Handler) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
-// bearer liest das Token aus "Authorization: Bearer <token>".
 func bearer(r *http.Request) string {
 	h := r.Header.Get("Authorization")
 	if t, ok := strings.CutPrefix(h, "Bearer "); ok {
@@ -63,13 +59,11 @@ func bearer(r *http.Request) string {
 	return ""
 }
 
-// me liefert die User-ID des angemeldeten Nutzers (nur hinter requireAuth gesetzt).
 func me(r *http.Request) uuid.UUID {
 	id, _ := r.Context().Value(userKey).(uuid.UUID)
 	return id
 }
 
-// securityHeaders: kein MIME-Sniffing, kein Referrer, kein Caching von API-Antworten.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

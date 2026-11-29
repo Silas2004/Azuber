@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// FuelType bestimmt den Preis pro Einheit (siehe FuelPrices).
 type FuelType string
 
 const (
@@ -26,8 +25,6 @@ func (f FuelType) Valid() bool {
 	return false
 }
 
-// Vehicle ist ein Auto eines Nutzers. Gelöscht wird nur weich (deleted_at),
-// weil vergangene Fahrten weiter darauf verweisen.
 type Vehicle struct {
 	ID          uuid.UUID `db:"id"`
 	OwnerID     uuid.UUID `db:"owner_id"`
@@ -38,10 +35,8 @@ type Vehicle struct {
 	Consumption float64   `db:"consumption"` // l bzw. kWh pro 100 km
 }
 
-// MaxPassengers: alle Sitze außer dem Fahrersitz.
 func (v Vehicle) MaxPassengers() int { return v.Seats - 1 }
 
-// Normalize prüft die Eingaben, bevor sie in die DB gehen (Fehler mit Feldnamen für den Client).
 func (v *Vehicle) Normalize() error {
 	v.Name = strings.TrimSpace(v.Name)
 	v.Color = strings.TrimSpace(v.Color)

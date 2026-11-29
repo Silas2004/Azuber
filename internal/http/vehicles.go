@@ -1,7 +1,5 @@
 package httpapi
 
-// Fahrzeuge des angemeldeten Nutzers.
-
 import (
 	"net/http"
 
@@ -10,7 +8,6 @@ import (
 	"github.com/Silas2004/Azuber/internal/domain"
 )
 
-// vehicleDTO wird für Antworten und als Request-Body (Anlegen/Ändern) genutzt.
 type vehicleDTO struct {
 	ID          uuid.UUID       `json:"id"`
 	Name        string          `json:"name"`
@@ -24,15 +21,12 @@ func toVehicle(v domain.Vehicle) vehicleDTO {
 	return vehicleDTO{v.ID, v.Name, v.Color, v.Seats, v.FuelType, v.Consumption}
 }
 
-// domain wandelt den Request-Body in ein Domain-Fahrzeug (OwnerID setzt der Service).
 func (d vehicleDTO) domain() domain.Vehicle {
 	return domain.Vehicle{
 		ID: d.ID, Name: d.Name, Color: d.Color,
 		Seats: d.Seats, FuelType: d.FuelType, Consumption: d.Consumption,
 	}
 }
-
-// ---------- Handler ----------
 
 func (h *Handler) listVehicles(r *http.Request) (any, error) {
 	vs, err := h.vehicles.List(r.Context(), me(r))

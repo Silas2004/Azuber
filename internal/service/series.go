@@ -1,7 +1,5 @@
 package service
 
-// Regelmäßige Fahrten (Serien) ansehen, ändern und beenden.
-
 import (
 	"context"
 	"errors"
@@ -16,21 +14,17 @@ import (
 	"github.com/Silas2004/Azuber/internal/repository/postgres"
 )
 
-// MySeries: eigene Serien mit mindestens einem kommenden Termin.
 func (s *Rides) MySeries(ctx context.Context, me uuid.UUID) ([]domain.SeriesView, error) {
 	return s.store.SeriesFor(ctx, me)
 }
 
-// SeriesInput: was sich an einer Serie ändern lässt. Strecke und Auto bleiben fest,
-// dafür legt man eine neue Serie an.
 type SeriesInput struct {
-	ArrivalTime string // HH:MM
+	ArrivalTime string
 	Seats       int
-	Weekdays    []int  // 1 = Mo … 7 = So
-	Until       string // YYYY-MM-DD, letzter Tag
+	Weekdays    []int
+	Until       string
 }
 
-// lockOwnSeries sperrt die Serie und prüft, dass me der Fahrer ist.
 func lockOwnSeries(ctx context.Context, tx *postgres.Store, me, id uuid.UUID) (domain.Series, error) {
 	se, err := tx.LockSeries(ctx, id)
 	if err != nil {
@@ -42,12 +36,8 @@ func lockOwnSeries(ctx context.Context, tx *postgres.Store, me, id uuid.UUID) (d
 	return se, nil
 }
 
-// UpdateSeries passt alle kommenden Termine an die neuen Angaben an:
-//   - Termine an Tagen, die nicht mehr dazugehören (Wochentag abgewählt, Ende vorgezogen), werden abgesagt.
-//   - Neue Tage (Wochentag dazu, Ende verlängert) bekommen eine Fahrt. Einzeln abgesagte Termine bleiben abgesagt.
-//   - Bei allen übrigen kommenden Terminen werden Uhrzeit und Plätze angepasst.
-//
-// Bereits losgefahrene Fahrten bleiben unverändert. Alles in einer Transaktion.
+// UpdateSeries gilt nur für kommende Termine:
+// weggefallene Tage werden abgesagt, neue angelegt, die übrigen angepasst.
 func (s *Rides) UpdateSeries(ctx context.Context, me, id uuid.UUID, in SeriesInput) error {
 	clock, err := time.Parse("15:04", in.ArrivalTime)
 	if err != nil {
@@ -71,9 +61,9 @@ func (s *Rides) UpdateSeries(ctx context.Context, me, id uuid.UUID, in SeriesInp
 		return domain.Invalid("until", fmt.Sprintf("Höchstens %d Tage im Voraus", domain.MaxSeriesDays))
 	}
 
-	cancelled := map[uuid.UUID]struct{}{} // Mitfahrer, deren Termin wegfällt
-	moved := map[uuid.UUID]struct{}{}     // Mitfahrer, deren Abfahrt sich verschiebt
-	var anyRide uuid.UUID                 // für den Link in der Benachrichtigung
+	cancelled := map[uuid.UUID]struct{}{}
+	moved := map[uuid.UUID]struct{}{}
+	var anyRide uuid.UUID
 
 	err = s.store.InTx(ctx, func(tx *postgres.Store) error {
 		se, err := lockOwnSeries(ctx, tx, me, id)
@@ -114,7 +104,7 @@ func (s *Rides) UpdateSeries(ctx context.Context, me, id uuid.UUID, in SeriesInp
 		for _, r := range rides {
 			key := r.ArrivalAt.In(domain.Berlin).Format("2006-01-02")
 			d, keep := wanted[key]
-			delete(wanted, key) // Tag hat schon eine Fahrt (auch abgesagt): nicht neu anlegen
+			delete(wanted, key) // Tag hat schon eine Fahrt, auch eine abgesagte
 			if r.Status != domain.RidePlanned || !r.DepartureAt.After(now) {
 				continue
 			}
@@ -134,7 +124,7 @@ func (s *Rides) UpdateSeries(ctx context.Context, me, id uuid.UUID, in SeriesInp
 			}
 			dep, arr := slot(d)
 			if !dep.After(now) {
-				dep, arr = r.DepartureAt, r.ArrivalAt // neue Zeit läge schon in der Vergangenheit
+				dep, arr = r.DepartureAt, r.ArrivalAt // die neue Zeit läge in der Vergangenheit
 			}
 			if dep.Equal(r.DepartureAt) && in.Seats == r.SeatsOffered {
 				continue
@@ -197,7 +187,6 @@ func (s *Rides) UpdateSeries(ctx context.Context, me, id uuid.UUID, in SeriesInp
 	return nil
 }
 
-// EndSeries sagt alle kommenden Termine der Serie ab. Die Serie verschwindet dann aus der Übersicht.
 func (s *Rides) EndSeries(ctx context.Context, me, id uuid.UUID) error {
 	var notify map[uuid.UUID]struct{}
 	var anyRide uuid.UUID
@@ -216,7 +205,6 @@ func (s *Rides) EndSeries(ctx context.Context, me, id uuid.UUID) error {
 	return nil
 }
 
-// cancelSeriesLocked sagt alle zukünftigen geplanten Fahrten der Serie ab und sammelt die Mitfahrer.
 func (s *Rides) cancelSeriesLocked(ctx context.Context, tx *postgres.Store, me, seriesID uuid.UUID) (map[uuid.UUID]struct{}, uuid.UUID, error) {
 	notify := map[uuid.UUID]struct{}{}
 	ids, err := tx.FutureSeriesRides(ctx, seriesID)
@@ -237,7 +225,6 @@ func (s *Rides) cancelSeriesLocked(ctx context.Context, tx *postgres.Store, me, 
 	return notify, last, nil
 }
 
-// notifySeriesCancelled: jeder Mitfahrer bekommt nur eine Nachricht statt einer pro Termin.
 func (s *Rides) notifySeriesCancelled(ctx context.Context, notify map[uuid.UUID]struct{}, rideID uuid.UUID) {
 	s.notifier.Notify(ctx, slices.Collect(maps.Keys(notify)), Notice{
 		Kind: domain.NotifyRideCancelled, RideID: rideID,

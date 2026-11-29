@@ -13,12 +13,11 @@ import (
 	"github.com/Silas2004/Azuber/internal/repository/postgres"
 )
 
-// Notifier speichert Benachrichtigungen (Glocke in der UI) und verschickt sie als Push.
 type Notifier struct {
 	store *postgres.Store
 	push  push.Sender
 	log   *slog.Logger
-	wg    sync.WaitGroup // laufende Push-Versände, damit Shutdown sie abwarten kann
+	wg    sync.WaitGroup
 }
 
 func NewNotifier(store *postgres.Store, sender push.Sender, log *slog.Logger) *Notifier {
@@ -32,7 +31,7 @@ type Notice struct {
 	RideID uuid.UUID
 }
 
-// Notify blockiert nur für das Speichern. Push läuft im Hintergrund und darf fehlschlagen.
+// Push läuft im Hintergrund und darf fehlschlagen.
 func (n *Notifier) Notify(ctx context.Context, to []uuid.UUID, msg Notice) {
 	if len(to) == 0 {
 		return
@@ -74,5 +73,4 @@ func (n *Notifier) Notify(ctx context.Context, to []uuid.UUID, msg Notice) {
 	})
 }
 
-// Wait blockiert, bis alle laufenden Push-Versände fertig sind (beim Herunterfahren).
 func (n *Notifier) Wait() { n.wg.Wait() }

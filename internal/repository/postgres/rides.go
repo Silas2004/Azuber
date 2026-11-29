@@ -11,7 +11,6 @@ import (
 	"github.com/Silas2004/Azuber/internal/domain"
 )
 
-// CreateRoute legt eine Strecke an und gibt ihre ID zurück.
 func (s *Store) CreateRoute(ctx context.Context, r domain.Route) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := s.get(ctx, &id, `
@@ -21,7 +20,6 @@ func (s *Store) CreateRoute(ctx context.Context, r domain.Route) (uuid.UUID, err
 	return id, err
 }
 
-// CreateSeries legt nur den Serien-Eintrag an, die Fahrten erzeugt der Service.
 func (s *Store) CreateSeries(ctx context.Context, se domain.Series) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := s.get(ctx, &id, `
@@ -40,8 +38,7 @@ func (s *Store) CreateRide(ctx context.Context, r domain.Ride) (uuid.UUID, error
 	return id, err
 }
 
-// LockRide lädt eine Fahrt und sperrt die Zeile bis zum Ende der Transaktion (FOR UPDATE).
-// So können zwei Mitfahrer nicht gleichzeitig den letzten Platz bekommen.
+// FOR UPDATE verhindert, dass zwei Leute gleichzeitig den letzten Platz bekommen.
 func (s *Store) LockRide(ctx context.Context, id uuid.UUID) (domain.Ride, error) {
 	var r domain.Ride
 	err := s.get(ctx, &r, `
@@ -56,7 +53,6 @@ func (s *Store) SetRideStatus(ctx context.Context, id uuid.UUID, st domain.RideS
 	return s.execOne(ctx, `UPDATE rides SET status = $2 WHERE id = $1`, id, st)
 }
 
-// FutureSeriesRides: IDs der noch nicht losgefahrenen, geplanten Fahrten einer Serie.
 func (s *Store) FutureSeriesRides(ctx context.Context, seriesID uuid.UUID) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	err := s.sel(ctx, &ids, `SELECT id FROM rides
@@ -64,7 +60,6 @@ func (s *Store) FutureSeriesRides(ctx context.Context, seriesID uuid.UUID) ([]uu
 	return ids, err
 }
 
-// SeriesFor: eigene Serien, die noch mindestens einen geplanten Termin in der Zukunft haben.
 func (s *Store) SeriesFor(ctx context.Context, me uuid.UUID) ([]domain.SeriesView, error) {
 	out := []domain.SeriesView{}
 	err := s.sel(ctx, &out, `
@@ -84,7 +79,6 @@ func (s *Store) SeriesFor(ctx context.Context, me uuid.UUID) ([]domain.SeriesVie
 	return out, err
 }
 
-// LockSeries lädt eine Serie samt Fahrzeit und Fahrer und sperrt sie bis zum Ende der Transaktion.
 func (s *Store) LockSeries(ctx context.Context, id uuid.UUID) (domain.Series, error) {
 	var se domain.Series
 	err := s.get(ctx, &se, `
@@ -98,7 +92,6 @@ func (s *Store) LockSeries(ctx context.Context, id uuid.UUID) (domain.Series, er
 	return se, err
 }
 
-// UpdateSeries speichert die änderbaren Felder einer Serie.
 func (s *Store) UpdateSeries(ctx context.Context, se domain.Series) error {
 	return s.execOne(ctx, `
 		UPDATE series SET valid_until = $2, weekdays = $3, arrival_time = $4::time, seats_offered = $5
@@ -106,7 +99,6 @@ func (s *Store) UpdateSeries(ctx context.Context, se domain.Series) error {
 		se.ID, se.ValidUntil, int(se.Weekdays), se.ArrivalTime, se.SeatsOffered)
 }
 
-// SeriesRidesSince: alle Fahrten der Serie (jeder Status), die ab since ankommen, gesperrt.
 func (s *Store) SeriesRidesSince(ctx context.Context, seriesID uuid.UUID, since time.Time) ([]domain.Ride, error) {
 	out := []domain.Ride{}
 	err := s.sel(ctx, &out, `
@@ -118,16 +110,12 @@ func (s *Store) SeriesRidesSince(ctx context.Context, seriesID uuid.UUID, since 
 	return out, err
 }
 
-// SetRideSchedule ändert Zeiten und Plätze einer Fahrt.
 func (s *Store) SetRideSchedule(ctx context.Context, id uuid.UUID, dep, arr time.Time, seats int) error {
 	return s.execOne(ctx, `UPDATE rides SET departure_at = $2, arrival_at = $3, seats_offered = $4 WHERE id = $1`,
 		id, dep, arr, seats)
 }
 
-// rideViewSQL liefert eine Fahrt mit allem, was die App anzeigt. $1 ist immer der anfragende Nutzer.
-//
-// Gefiltert wird direkt auf den Tabellen (r, rt, v, mine, taken), nicht auf einer umschließenden
-// Subquery: So kann Postgres Indizes nutzen und berechnet Rating/Trips nur für Treffer.
+// $1 ist immer der anfragende Nutzer.
 const rideViewSQL = `
 SELECT r.id, r.series_id, r.status, r.departure_at, r.arrival_at, r.seats_offered,
        taken.n AS seats_taken,
@@ -150,27 +138,22 @@ CROSS JOIN LATERAL (
 ) taken
 `
 
-// RideView lädt eine Fahrt aus Sicht von me.
 func (s *Store) RideView(ctx context.Context, me, id uuid.UUID) (domain.RideView, error) {
 	var rv domain.RideView
 	err := s.get(ctx, &rv, rideViewSQL+`WHERE r.id = $2`, me, id)
 	return rv, err
 }
 
-// RideFilter: leere Felder bzw. 0 bedeuten "nicht filtern".
 type RideFilter struct {
-	Start       string // Teiltext von Start oder Treffpunkt
-	Destination string // Teiltext vom Ziel
+	Start       string
+	Destination string
 	From, To    time.Time
 	MinSeats    int
 }
 
-// SearchRides findet geplante Fahrten anderer Fahrer im Zeitfenster [From, To), höchstens 50.
-// Die WHERE-Bedingungen werden je nach gesetztem Filter zusammengebaut.
 func (s *Store) SearchRides(ctx context.Context, me uuid.UUID, f RideFilter) ([]domain.RideView, error) {
 	where := []string{"r.status = 'geplant'", "v.owner_id <> $1", "r.departure_at >= $2", "r.departure_at < $3"}
 	args := []any{me, f.From, f.To}
-	// add hängt einen Parameter an und setzt seine Nummer ($4, $5, …) in cond ein.
 	add := func(cond string, v any) {
 		args = append(args, v)
 		where = append(where, fmt.Sprintf(cond, len(args)))
@@ -187,29 +170,22 @@ func (s *Store) SearchRides(ctx context.Context, me uuid.UUID, f RideFilter) ([]
 	return s.rideViews(ctx, "WHERE "+strings.Join(where, " AND ")+" ORDER BY r.departure_at LIMIT 50", args...)
 }
 
-// RidesAsDriver: eigene Fahrten ab since (auch abgesagte, damit man sie sieht).
 func (s *Store) RidesAsDriver(ctx context.Context, me uuid.UUID, since time.Time) ([]domain.RideView, error) {
 	return s.rideViews(ctx, `WHERE v.owner_id = $1 AND r.arrival_at >= $2
 		ORDER BY r.departure_at LIMIT 100`, me, since)
 }
 
-// RidesAsPassenger: Fahrten, bei denen ich angefragt oder bestätigt bin.
 func (s *Store) RidesAsPassenger(ctx context.Context, me uuid.UUID, since time.Time) ([]domain.RideView, error) {
 	return s.rideViews(ctx, `WHERE mine.status IN ('angefragt', 'bestaetigt') AND r.arrival_at >= $2
 		ORDER BY r.departure_at LIMIT 100`, me, since)
 }
 
-// rideViews hängt WHERE/ORDER/LIMIT an rideViewSQL an. args[0] muss der anfragende Nutzer sein.
 func (s *Store) rideViews(ctx context.Context, tail string, args ...any) ([]domain.RideView, error) {
 	out := []domain.RideView{}
 	err := s.sel(ctx, &out, rideViewSQL+tail, args...)
 	return out, err
 }
 
-// PastRidesFor liefert die vergangenen Fahrten des Nutzers für die Statistik.
-// "mine" sammelt erst die eigenen Fahrt-IDs (als Fahrer bzw. bestätigter Mitfahrer), damit
-// Postgres über die Indizes geht, statt alle vergangenen Fahrten aller Nutzer zu prüfen.
-// Als Mitfahrer zählt nur die eigene Mitfahrt (passengers = 1).
 func (s *Store) PastRidesFor(ctx context.Context, me uuid.UUID) ([]domain.PastRide, error) {
 	out := []domain.PastRide{}
 	err := s.sel(ctx, &out, `
@@ -232,7 +208,6 @@ func (s *Store) PastRidesFor(ctx context.Context, me uuid.UUID) ([]domain.PastRi
 	return out, err
 }
 
-// UpcomingPassengersOf: aktive Mitfahrer aller noch geplanten Fahrten des Fahrers (ohne Duplikate).
 func (s *Store) UpcomingPassengersOf(ctx context.Context, driver uuid.UUID) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	err := s.sel(ctx, &ids, `
@@ -244,7 +219,6 @@ func (s *Store) UpcomingPassengersOf(ctx context.Context, driver uuid.UUID) ([]u
 	return ids, err
 }
 
-// UpcomingDriversOf: Fahrer aller noch geplanten Fahrten, bei denen der Nutzer aktiv mitfährt.
 func (s *Store) UpcomingDriversOf(ctx context.Context, passenger uuid.UUID) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	err := s.sel(ctx, &ids, `
@@ -256,8 +230,6 @@ func (s *Store) UpcomingDriversOf(ctx context.Context, passenger uuid.UUID) ([]u
 	return ids, err
 }
 
-// --- Teilnahmen ---
-
 func (s *Store) Participation(ctx context.Context, rideID, userID uuid.UUID) (domain.Participation, error) {
 	var p domain.Participation
 	err := s.get(ctx, &p, `
@@ -267,7 +239,6 @@ func (s *Store) Participation(ctx context.Context, rideID, userID uuid.UUID) (do
 	return p, err
 }
 
-// UpsertParticipation legt eine Teilnahme an oder ändert ihren Status.
 func (s *Store) UpsertParticipation(ctx context.Context, rideID, userID uuid.UUID, st domain.ParticipationStatus) error {
 	_, err := s.exec(ctx, `
 		INSERT INTO participations (ride_id, user_id, status) VALUES ($1, $2, $3)
@@ -276,7 +247,6 @@ func (s *Store) UpsertParticipation(ctx context.Context, rideID, userID uuid.UUI
 	return err
 }
 
-// Participants: alle Teilnahmen einer Fahrt, egal welcher Status, älteste zuerst.
 func (s *Store) Participants(ctx context.Context, rideID uuid.UUID) ([]domain.Participation, error) {
 	out := []domain.Participation{}
 	err := s.sel(ctx, &out, `
@@ -286,7 +256,6 @@ func (s *Store) Participants(ctx context.Context, rideID uuid.UUID) ([]domain.Pa
 	return out, err
 }
 
-// CountConfirmed: belegte Plätze einer Fahrt.
 func (s *Store) CountConfirmed(ctx context.Context, rideID uuid.UUID) (int, error) {
 	var n int
 	err := s.get(ctx, &n,
@@ -294,7 +263,6 @@ func (s *Store) CountConfirmed(ctx context.Context, rideID uuid.UUID) (int, erro
 	return n, err
 }
 
-// ActiveParticipantIDs: angefragte und bestätigte Mitfahrer.
 func (s *Store) ActiveParticipantIDs(ctx context.Context, rideID uuid.UUID) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	err := s.sel(ctx, &ids, `SELECT user_id FROM participations

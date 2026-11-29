@@ -7,12 +7,6 @@ import (
 	"net/http"
 )
 
-// API-Doku unter /docs: Swagger UI lädt die eingebettete OpenAPI-Datei.
-//
-// Die Swagger-Dateien kommen von unpkg. Die Integrity-Hashes sorgen dafür, dass der Browser
-// sie nur ausführt, wenn sie unverändert sind. Bei einem Versionswechsel neu berechnen:
-//   curl -sL https://unpkg.com/swagger-ui-dist@<version>/swagger-ui-bundle.js | openssl dgst -sha384 -binary | openssl base64 -A
-
 //go:embed docs/openapi.yaml
 var openAPISpec []byte
 
@@ -35,8 +29,6 @@ const swaggerHTML = `<!doctype html>
 </body>
 </html>`
 
-// docsCSP erlaubt nur die Swagger-Dateien von unpkg und das eine Inline-Skript (per Hash).
-// Swagger UI setzt Inline-Styles, daher 'unsafe-inline' nur bei style-src.
 var docsCSP = func() string {
 	h := sha256.Sum256([]byte(swaggerInit))
 	return "default-src 'none'; " +

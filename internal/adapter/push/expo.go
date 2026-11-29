@@ -1,4 +1,4 @@
-// Package push verschickt Push-Nachrichten über den Expo Push Service (APNs + FCM in einem).
+// Package push verschickt Push-Nachrichten über Expo.
 package push
 
 import (
@@ -19,7 +19,6 @@ type Message struct {
 	Sound string            `json:"sound,omitempty"`
 }
 
-// Sender verschickt Push-Nachrichten und meldet ungültige Tokens zurück (zum Löschen).
 type Sender interface {
 	Send(ctx context.Context, msgs []Message) (invalid []string, err error)
 }
@@ -33,7 +32,6 @@ func NewExpo(accessToken string) *Expo {
 	return &Expo{accessToken: accessToken, client: &http.Client{Timeout: 10 * time.Second}}
 }
 
-// IsExpoToken prüft grob das Format, bevor wir ein Token speichern.
 func IsExpoToken(t string) bool {
 	return (strings.HasPrefix(t, "ExponentPushToken[") || strings.HasPrefix(t, "ExpoPushToken[")) &&
 		strings.HasSuffix(t, "]") && len(t) < 200
@@ -41,7 +39,6 @@ func IsExpoToken(t string) bool {
 
 const batchSize = 100 // Expo Request Limit
 
-// Send verschickt in Paketen zu je 100 Nachrichten.
 func (e *Expo) Send(ctx context.Context, msgs []Message) ([]string, error) {
 	var invalid []string
 	for start := 0; start < len(msgs); start += batchSize {

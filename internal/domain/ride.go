@@ -1,17 +1,14 @@
-// Package domain enthält die Fachlogik ohne Datenbank oder HTTP: Typen (Fahrt, Auto, Nutzer …),
-// Regeln (Validierung, Statuswechsel) und Berechnungen (Spritgeld, CO₂, Statistik).
-// Es hängt von keinem anderen Paket des Projekts ab.
+// Package domain enthält die Fachlogik ohne Datenbank und HTTP.
 package domain
 
 import (
 	"database/sql"
 	"time"
-	_ "time/tzdata" // Zeitzonen-Daten einbetten, damit Europe/Berlin auch in schlanken Containern geht
+	_ "time/tzdata" // Zeitzonen einbetten, damit Europe/Berlin auch im Container geht
 
 	"github.com/google/uuid"
 )
 
-// Berlin ist die Zeitzone, in der Datum und Uhrzeit aus der App gemeint sind.
 var Berlin = mustLoad("Europe/Berlin")
 
 func mustLoad(name string) *time.Location {
@@ -22,20 +19,18 @@ func mustLoad(name string) *time.Location {
 	return loc
 }
 
-// Route ist eine Strecke von Start nach Ziel. Distanz und Dauer kommen von der Routen-API.
 type Route struct {
 	Start             string `db:"start"`
-	StartDetail       string `db:"start_detail"` // Treffpunkt, z. B. "Eingang Riemekepark"
+	StartDetail       string `db:"start_detail"`
 	Destination       string `db:"destination"`
 	DestinationDetail string `db:"destination_detail"`
 	DistanceM         int    `db:"distance_m"`
 	DurationS         int    `db:"duration_s"`
 }
 
-// Weekdays ist eine Bitmaske der Wochentage einer Serie: Bit 0 = Montag … Bit 6 = Sonntag.
+// Weekdays ist eine Bitmaske: Bit 0 = Montag … Bit 6 = Sonntag.
 type Weekdays uint8
 
-// WeekdaysFrom wandelt die Liste aus der App (1 = Mo … 7 = So) in eine Bitmaske um.
 func WeekdaysFrom(days []int) (Weekdays, error) {
 	var w Weekdays
 	for _, d := range days {
@@ -47,14 +42,12 @@ func WeekdaysFrom(days []int) (Weekdays, error) {
 	return w, nil
 }
 
-// Has prüft, ob der Wochentag enthalten ist. Go zählt ab Sonntag = 0, wir ab Montag.
+// Go zählt ab Sonntag, wir ab Montag.
 func (w Weekdays) Has(d time.Weekday) bool {
 	idx := (int(d) + 6) % 7
 	return w&(1<<idx) != 0
 }
 
-// Series ist eine regelmäßige Fahrt (z. B. Mo–Fr zur Schule). Beim Anlegen werden
-// daraus sofort alle einzelnen Fahrten erzeugt.
 type Series struct {
 	ID           uuid.UUID `db:"id"`
 	RouteID      uuid.UUID `db:"route_id"`
@@ -62,13 +55,12 @@ type Series struct {
 	ValidFrom    time.Time `db:"valid_from"`
 	ValidUntil   time.Time `db:"valid_until"`
 	Weekdays     Weekdays  `db:"weekdays"`
-	ArrivalTime  string    `db:"arrival_time"` // "HH:MM"
+	ArrivalTime  string    `db:"arrival_time"`
 	SeatsOffered int       `db:"seats_offered"`
-	DurationS    int       `db:"duration_s"` // Fahrzeit der Strecke, nur beim Laden gesetzt
-	DriverID     uuid.UUID `db:"driver_id"`  // Besitzer des Autos, nur beim Laden gesetzt
+	DurationS    int       `db:"duration_s"`
+	DriverID     uuid.UUID `db:"driver_id"`
 }
 
-// SeriesView ist eine eigene Serie für die Übersicht "Regelmäßige Fahrten".
 type SeriesView struct {
 	ID                uuid.UUID `db:"id"`
 	Start             string    `db:"start"`
@@ -77,17 +69,16 @@ type SeriesView struct {
 	DestinationDetail string    `db:"destination_detail"`
 	DurationS         int       `db:"duration_s"`
 	Weekdays          Weekdays  `db:"weekdays"`
-	ArrivalTime       string    `db:"arrival_time"` // "HH:MM"
+	ArrivalTime       string    `db:"arrival_time"`
 	SeatsOffered      int       `db:"seats_offered"`
 	ValidFrom         time.Time `db:"valid_from"`
 	ValidUntil        time.Time `db:"valid_until"`
 	VehicleID         uuid.UUID `db:"vehicle_id"`
 	VehicleColor      string    `db:"vehicle_color"`
-	UpcomingRides     int       `db:"upcoming_rides"` // noch geplante, zukünftige Termine
+	UpcomingRides     int       `db:"upcoming_rides"`
 	NextDeparture     time.Time `db:"next_departure"`
 }
 
-// Days liefert die Wochentage als Liste (1 = Mo … 7 = So), Gegenstück zu WeekdaysFrom.
 func (w Weekdays) Days() []int {
 	out := []int{}
 	for i := 0; i < 7; i++ {
@@ -98,15 +89,13 @@ func (w Weekdays) Days() []int {
 	return out
 }
 
-// DateIn macht aus einem Datum aus der Datenbank (Mitternacht UTC) denselben Kalendertag in loc.
+// DateIn macht aus einem Datum der Datenbank (UTC) denselben Kalendertag in loc.
 func DateIn(d time.Time, loc *time.Location) time.Time {
 	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, loc)
 }
 
-// MaxSeriesDays begrenzt eine Serie, damit nicht tausende Fahrten auf einmal entstehen.
 const MaxSeriesDays = 120
 
-// SeriesDates liefert alle Tage zwischen from und until (inklusive), die auf w fallen.
 func SeriesDates(from, until time.Time, w Weekdays) []time.Time {
 	var out []time.Time
 	for d := from; !d.After(until); d = d.AddDate(0, 0, 1) {
@@ -124,12 +113,11 @@ const (
 	RideCancelled RideStatus = "abgesagt"
 )
 
-// Ride ist eine einzelne Fahrt, so wie sie in der Tabelle steht (plus Fahrer über das Auto).
 type Ride struct {
 	ID           uuid.UUID     `db:"id"`
 	RouteID      uuid.UUID     `db:"route_id"`
 	VehicleID    uuid.UUID     `db:"vehicle_id"`
-	SeriesID     uuid.NullUUID `db:"series_id"` // NULL = einmalige Fahrt
+	SeriesID     uuid.NullUUID `db:"series_id"`
 	DepartureAt  time.Time     `db:"departure_at"`
 	ArrivalAt    time.Time     `db:"arrival_at"`
 	SeatsOffered int           `db:"seats_offered"`
@@ -137,8 +125,6 @@ type Ride struct {
 	DriverID     uuid.UUID     `db:"driver_id"`
 }
 
-// RideView ist eine Fahrt mit allem, was die App anzeigt (Strecke, Fahrer, Auto, eigene Teilnahme).
-// Wird immer aus Sicht eines bestimmten Nutzers geladen, daher MyStatus.
 type RideView struct {
 	ID                uuid.UUID       `db:"id"`
 	SeriesID          uuid.NullUUID   `db:"series_id"`
@@ -146,7 +132,7 @@ type RideView struct {
 	DepartureAt       time.Time       `db:"departure_at"`
 	ArrivalAt         time.Time       `db:"arrival_at"`
 	SeatsOffered      int             `db:"seats_offered"`
-	SeatsTaken        int             `db:"seats_taken"` // bestätigte Mitfahrer
+	SeatsTaken        int             `db:"seats_taken"`
 	Start             string          `db:"start"`
 	StartDetail       string          `db:"start_detail"`
 	Destination       string          `db:"destination"`
@@ -155,15 +141,14 @@ type RideView struct {
 	DurationS         int             `db:"duration_s"`
 	DriverID          uuid.UUID       `db:"driver_id"`
 	DriverName        string          `db:"driver_name"`
-	DriverRating      sql.NullFloat64 `db:"driver_rating"` // NULL = noch nie bewertet
-	DriverTrips       int             `db:"driver_trips"`  // vergangene Fahrten mit Mitfahrern
+	DriverRating      sql.NullFloat64 `db:"driver_rating"`
+	DriverTrips       int             `db:"driver_trips"`
 	VehicleColor      string          `db:"vehicle_color"`
 	FuelType          FuelType        `db:"fuel_type"`
 	Consumption       float64         `db:"consumption"`
-	MyStatus          sql.NullString  `db:"my_status"` // Teilnahme des anfragenden Nutzers
+	MyStatus          sql.NullString  `db:"my_status"`
 }
 
-// FreeSeats: noch freie Plätze, nie negativ.
 func (r RideView) FreeSeats() int {
 	if f := r.SeatsOffered - r.SeatsTaken; f > 0 {
 		return f
@@ -171,17 +156,15 @@ func (r RideView) FreeSeats() int {
 	return 0
 }
 
-// My liefert die Teilnahme des anfragenden Nutzers ("" wenn keine).
 func (r RideView) My() ParticipationStatus { return ParticipationStatus(r.MyStatus.String) }
 
-// PricePerPersonCents: Spritgeld pro Person. Geteilt wird durch alle Plätze inkl. Fahrer,
-// damit der Preis beim Anbieten feststeht und nicht von der Zahl der Mitfahrer abhängt.
+// Geteilt wird durch alle Plätze inkl. Fahrer, so steht der Preis beim Anbieten fest.
 func (r RideView) PricePerPersonCents(prices FuelPrices) int {
 	total := TripCostCents(r.DistanceM, r.Consumption, prices.For(r.FuelType))
 	return SplitCents(total, r.SeatsOffered+1)
 }
 
-// ParticipationStatus: Ablauf angefragt → bestaetigt | abgelehnt, jederzeit → storniert.
+// angefragt → bestaetigt oder abgelehnt, jederzeit → storniert
 type ParticipationStatus string
 
 const (
@@ -191,15 +174,13 @@ const (
 	PartCancelled ParticipationStatus = "storniert"
 )
 
-// Active: Der Nutzer ist (noch) an der Fahrt beteiligt.
 func (s ParticipationStatus) Active() bool {
 	return s == PartRequested || s == PartConfirmed
 }
 
-// Participation ist die Teilnahme eines Mitfahrers an einer Fahrt.
 type Participation struct {
 	UserID      uuid.UUID           `db:"user_id"`
 	Status      ParticipationStatus `db:"status"`
-	UpdatedAt   time.Time           `db:"updated_at"` // ERM: zeitpunkt
+	UpdatedAt   time.Time           `db:"updated_at"`
 	DisplayName string              `db:"display_name"`
 }

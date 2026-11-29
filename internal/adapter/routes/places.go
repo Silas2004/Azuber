@@ -9,20 +9,17 @@ import (
 	"strings"
 )
 
-// Suggester liefert Adressvorschläge für ein Eingabefeld (Autovervollständigung).
 type Suggester interface {
 	Suggest(ctx context.Context, input string) ([]string, error)
 }
 
-// Paderborn als Mittelpunkt: Vorschläge aus der Nähe kommen zuerst, statt irgendeines
-// gleichnamigen Wegs in Deutschland.
+// Vorschläge rund um Paderborn kommen zuerst.
 const (
 	biasLat    = 51.7189
 	biasLng    = 8.7575
 	biasRadius = 50000.0 // Meter, Maximum der API
 )
 
-// Suggest nutzt Places Autocomplete (New). Der Key braucht dafür zusätzlich "Places API (New)".
 func (g *Google) Suggest(ctx context.Context, input string) ([]string, error) {
 	body, _ := json.Marshal(map[string]any{
 		"input":               input,
@@ -66,8 +63,7 @@ func (g *Google) Suggest(ctx context.Context, input string) ([]string, error) {
 	}
 	list := make([]string, 0, len(out.Suggestions))
 	for _, s := range out.Suggestions {
-		// ", Deutschland" bringt nichts (wir suchen nur in DE) und stört die Teiltext-Suche
-		// nach Fahrten: "Paderborn, Deutschland" fände sonst "Paderborn-Elsen, Deutschland" nicht.
+		// ", Deutschland" stört später die Suche nach Fahrten.
 		if t := strings.TrimSuffix(s.PlacePrediction.Text.Text, ", Deutschland"); t != "" {
 			list = append(list, t)
 		}
@@ -75,5 +71,4 @@ func (g *Google) Suggest(ctx context.Context, input string) ([]string, error) {
 	return list, nil
 }
 
-// Suggest ohne API-Key: keine Vorschläge, das Feld bleibt ein normales Textfeld.
 func (Fixed) Suggest(context.Context, string) ([]string, error) { return []string{}, nil }

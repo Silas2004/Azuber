@@ -15,15 +15,13 @@ import (
 	"github.com/Silas2004/Azuber/internal/repository/postgres"
 )
 
-// IDTokenVerifier prüft ein ID-Token des Identity Providers (Microsoft, siehe adapter/oidc).
 type IDTokenVerifier interface {
 	Verify(ctx context.Context, rawIDToken string) (domain.Identity, error)
 }
 
-// Auth: Anmeldung über Microsoft und eigene Session-Tokens.
 type Auth struct {
 	store          *postgres.Store
-	verifier       IDTokenVerifier // nil, wenn nur Dev-Login aktiv ist
+	verifier       IDTokenVerifier
 	allowedDomains []string
 	now            func() time.Time
 }
@@ -32,7 +30,6 @@ func NewAuth(store *postgres.Store, verifier IDTokenVerifier, allowedDomains []s
 	return &Auth{store: store, verifier: verifier, allowedDomains: allowedDomains, now: time.Now}
 }
 
-// Login prüft das Microsoft-ID-Token und gibt ein neues Session-Token zurück.
 func (a *Auth) Login(ctx context.Context, rawIDToken string) (string, domain.User, error) {
 	if a.verifier == nil {
 		return "", domain.User{}, domain.ErrUnauthorized
@@ -44,7 +41,6 @@ func (a *Auth) Login(ctx context.Context, rawIDToken string) (string, domain.Use
 	return a.loginIdentity(ctx, id)
 }
 
-// DevLogin meldet ohne Identity Provider an. Nur aktiv, wenn DEV_LOGIN=true.
 func (a *Auth) DevLogin(ctx context.Context, name string) (string, domain.User, error) {
 	name, err := domain.NormalizeDisplayName(name)
 	if err != nil {
@@ -63,7 +59,6 @@ func (a *Auth) DevLogin(ctx context.Context, name string) (string, domain.User, 
 	return token, user, nil
 }
 
-// loginIdentity findet oder erstellt den Nutzer zur Identität und legt eine neue Session an.
 func (a *Auth) loginIdentity(ctx context.Context, id domain.Identity) (string, domain.User, error) {
 	if id.Issuer != "dev" && !a.emailAllowed(id.Email) {
 		return "", domain.User{}, domain.ErrAccessDenied
@@ -100,7 +95,6 @@ func (a *Auth) loginIdentity(ctx context.Context, id domain.Identity) (string, d
 	return token, user, err
 }
 
-// emailAllowed: Leere Liste = alle Domains erlaubt.
 func (a *Auth) emailAllowed(email string) bool {
 	if len(a.allowedDomains) == 0 {
 		return true
@@ -113,7 +107,6 @@ func (a *Auth) emailAllowed(email string) bool {
 	return false
 }
 
-// Authenticate prüft ein Session-Token und gibt die User-ID zurück.
 func (a *Auth) Authenticate(ctx context.Context, token string) (uuid.UUID, error) {
 	sess, err := a.store.SessionByHash(ctx, hashToken(token))
 	if errors.Is(err, domain.ErrNotFound) {
@@ -127,7 +120,7 @@ func (a *Auth) Authenticate(ctx context.Context, token string) (uuid.UUID, error
 		_ = a.store.DeleteSession(ctx, sess.ID)
 		return uuid.Nil, domain.ErrUnauthorized
 	}
-	// Nicht bei jedem Request schreiben, einmal pro Minute reicht für den Idle-Timeout.
+	// einmal pro Minute reicht
 	if now.Sub(sess.LastUsedAt) > time.Minute {
 		_ = a.store.TouchSession(ctx, sess.ID, now)
 	}
@@ -137,12 +130,11 @@ func (a *Auth) Authenticate(ctx context.Context, token string) (uuid.UUID, error
 func (a *Auth) Logout(ctx context.Context, token string) error {
 	sess, err := a.store.SessionByHash(ctx, hashToken(token))
 	if err != nil {
-		return nil // schon abgemeldet
+		return nil
 	}
 	return a.store.DeleteSession(ctx, sess.ID)
 }
 
-// newToken erzeugt ein zufälliges Session-Token (32 Byte) und seinen Hash für die DB.
 func newToken() (string, []byte, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
