@@ -58,13 +58,24 @@ services:
     environment:
       DOMAIN: ${DOMAIN:-:80}
     ports:
-      - "${BIND_IP:-0.0.0.0}:80:80"
-      - "${BIND_IP:-0.0.0.0}:443:443"
-      - "${BIND_IP:-0.0.0.0}:443:443/udp"
+      - "${BIND_IP:-127.0.0.1}:80:80"
+      - "${BIND_IP:-127.0.0.1}:443:443"
+      - "${BIND_IP:-127.0.0.1}:443:443/udp"
     volumes:
       - caddy:/data # HTTPS-Zertifikate
     depends_on:
       - api
+
+  # Cloudflare Tunnel, läuft nur mit COMPOSE_PROFILES=tunnel in der .env
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - web
 
 volumes:
   db:

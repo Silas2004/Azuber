@@ -1,5 +1,13 @@
 # Webserver: liefert die Website aus und leitet /api an die API weiter.
 # Mit einer echten Domain in DOMAIN kümmert sich Caddy selbst um HTTPS.
+{
+	# Hinter dem Cloudflare Tunnel steht die echte Adresse im Header CF-Connecting-IP
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
 {$DOMAIN} {
 	encode zstd gzip
 	header {
@@ -10,7 +18,7 @@
 
 	handle /api/* {
 		reverse_proxy api:8080 {
-			header_up X-Real-IP {remote_host}
+			header_up X-Real-IP {client_ip}
 		}
 	}
 
