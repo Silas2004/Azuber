@@ -1,0 +1,120 @@
+# Baut die Android- und iOS-App. Start über "Run workflow" oder mit einem Tag wie v1.0.0.
+# Einstellungen und Schlüssel: siehe README, Abschnitt "Apps".
+name: Apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  EXPO_PUBLIC_API_URL: https://${{ vars.DOMAIN }}/api/v1
+  EXPO_PUBLIC_MS_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
+  EXPO_PUBLIC_MS_TENANT: ${{ vars.MICROSOFT_TENANT_ID }}
+  EXPO_PUBLIC_IMPRESSUM_NAME: ${{ vars.IMPRESSUM_NAME }}
+  EXPO_PUBLIC_IMPRESSUM_STRASSE: ${{ vars.IMPRESSUM_STRASSE }}
+  EXPO_PUBLIC_IMPRESSUM_ORT: ${{ vars.IMPRESSUM_ORT }}
+  EXPO_PUBLIC_IMPRESSUM_EMAIL: ${{ vars.IMPRESSUM_EMAIL }}
+  EXPO_PUBLIC_HOSTING: ${{ vars.HOSTING }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Build-Nummer setzen
+        run: node scripts/build-number.js "$GITHUB_RUN_NUMBER"
+      - run: npx expo prebuild --platform android --no-install
+      - name: APK und AAB bauen
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          signing=()
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            signing=(
+              "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/release.keystore"
+              "-Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD"
+              "-Pandroid.injected.signing.key.alias=$KEY_ALIAS"
+              "-Pandroid.injected.signing.key.password=$KEY_PASSWORD"
+            )
+          else
+            echo "::warning::Kein Keystore hinterlegt: nur zum Testen, nicht für den Play Store."
+          fi
+          cd android
+          ./gradlew assembleRelease bundleRelease "${signing[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            app/android/app/build/outputs/apk/release/*.apk
+            app/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Build-Nummer setzen
+        run: node scripts/build-number.js "$GITHUB_RUN_NUMBER"
+      - run: npx expo prebuild --platform ios
+      - name: IPA bauen
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          API_KEY: ${{ secrets.APPSTORE_API_KEY }}
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa"
+          build=(xcodebuild -workspace ios/azuber.xcworkspace -scheme azuber -configuration Release
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/azuber.xcarchive" archive)
+          if [ -n "$TEAM_ID" ]; then
+            echo "$API_KEY" > "$RUNNER_TEMP/key.p8"
+            auth=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8"
+              -authenticationKeyID "$API_KEY_ID" -authenticationKeyIssuerID "$API_ISSUER_ID")
+            "${build[@]}" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic "${auth[@]}"
+            plutil -create xml1 "$RUNNER_TEMP/export.plist"
+            plutil -insert method -string app-store-connect "$RUNNER_TEMP/export.plist"
+            plutil -insert teamID -string "$TEAM_ID" "$RUNNER_TEMP/export.plist"
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/azuber.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/ipa" "${auth[@]}"
+          else
+            echo "::warning::Kein Apple-Konto hinterlegt: IPA ist unsigniert, nicht für den App Store."
+            "${build[@]}" CODE_SIGNING_ALLOWED=NO
+            mkdir Payload
+            cp -R "$RUNNER_TEMP/azuber.xcarchive/Products/Applications/azuber.app" Payload/
+            zip -qr "$RUNNER_TEMP/ipa/azuber-unsigniert.ipa" Payload
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: error
