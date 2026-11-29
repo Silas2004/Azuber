@@ -286,6 +286,9 @@ func (s *Rides) cancelLocked(ctx context.Context, tx *postgres.Store, me, rideID
 	if err != nil || ride.Status == domain.RideCancelled {
 		return ride, nil, err
 	}
+	if !ride.DepartureAt.After(s.now()) {
+		return ride, nil, domain.ErrRideNotOpen
+	}
 	notify, err := tx.ActiveParticipantIDs(ctx, rideID)
 	if err != nil {
 		return ride, nil, err
