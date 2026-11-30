@@ -174,8 +174,17 @@ ssh -L 8080:127.0.0.1:80 root@SERVER-IP
 
 ## Apps
 
-GitHub Actions baut die Android- und iOS-App: **Actions → Apps → Run workflow**, oder durch
-einen Tag wie `v1.0.0`. Die Dateien hängen danach am Lauf zum Herunterladen.
+GitHub Actions baut die Android- und iOS-App, gestartet über **Actions → Apps → Run workflow**.
+Die Dateien hängen danach am Lauf zum Herunterladen.
+
+Ein Tag baut ebenfalls und legt die Dateien dauerhaft unter **Releases** ab:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Die Android-App läuft auf Handys und Tablets (ARM), nicht auf x86-Emulatoren.
 
 Bei privaten Repositories zählen macOS-Minuten zehnfach, der Build läuft deshalb nicht bei jedem Push.
 

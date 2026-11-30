@@ -38,6 +38,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       - name: Firebase-Datei anlegen
         env:
@@ -65,7 +66,9 @@ jobs:
             echo "::warning::Kein Keystore hinterlegt: nur zum Testen, nicht für den Play Store."
           fi
           cd android
-          ./gradlew assembleRelease bundleRelease "${signing[@]}"
+          # Nur für Handys. Die x86-Varianten für Emulatoren verdoppeln die Bauzeit.
+          ./gradlew assembleRelease bundleRelease --build-cache \
+            -PreactNativeArchitectures=armeabi-v7a,arm64-v8a "${signing[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -121,3 +124,21 @@ jobs:
           name: ios
           path: ${{ runner.temp }}/ipa/*.ipa
           if-no-files-found: error
+
+  # Nur bei einem Tag: die fertigen Dateien unter "Releases" veröffentlichen
+  release:
+    if: github.ref_type == 'tag'
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dateien
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -t files < <(find dateien -type f)
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --generate-notes
