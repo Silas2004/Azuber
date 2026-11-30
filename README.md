@@ -1,12 +1,27 @@
 # azuber
 
-Mitfahrbörse für Schüler und Azubis: Fahrten anbieten, Plätze anfragen, Spritgeld teilen.
+Mitfahrbörse für Azubis und Studierende: Fahrten anbieten, Plätze anfragen, Spritgeld teilen.
 
 - **API** in Go, Daten in PostgreSQL
 - **Website und App** in React Native (Expo)
-- **Anmeldung** über das Microsoft-Schulkonto
+- **Anmeldung** über Microsoft (Entra ID), beschränkbar auf den eigenen Mandanten
 
-Ein Schulprojekt, betrieben mit Docker Compose. Ein Server mit 2 GB RAM reicht.
+Betrieben mit Docker Compose. Ein Server mit 2 GB RAM reicht.
+
+## Lizenz
+
+[Azuber-Lizenz 1.0](LICENSE), © 2026 Silas Timmermann und Maximilian Schwarzenberg.
+
+Der Quellcode darf frei genutzt, verändert, weitergegeben und betrieben werden, auch gewerblich.
+Weitergaben stehen unter derselben Lizenz. Es ist keine Open-Source-Lizenz, denn
+**keine Nutzungsrechte** haben:
+
+- die ATIW gGmbH einschließlich ATIW Berufskolleg
+- Siemens Energy Professional Education (SEPE), auch als Omterra oder unter einer Nachfolgemarke
+- deren Rechtsnachfolger und alle, die in ihrem Auftrag oder für sie handeln
+
+Ausnahmen (private Nutzung, Bewertung der Projektarbeit) und alle Bedingungen regelt
+allein der [Lizenztext](LICENSE).
 
 ## Inhalt
 
@@ -18,7 +33,7 @@ Ein Schulprojekt, betrieben mit Docker Compose. Ein Server mit 2 GB RAM reicht.
 6. [Apps](#apps)
 7. [Entwicklung](#entwicklung)
 8. [Rechtliches](#rechtliches)
-9. [Übergabe](#übergabe)
+9. [Betreiberwechsel](#betreiberwechsel)
 10. [Wenn etwas nicht geht](#wenn-etwas-nicht-geht)
 
 ## Server einrichten
@@ -118,9 +133,11 @@ Im [Entra Admin Center](https://entra.microsoft.com) unter **App-Registrierungen
 
 Welche Konten sich anmelden dürfen:
 
-- **App liegt im Mandanten der Schule** (am einfachsten): `MICROSOFT_TENANT_ID` = Mandanten-ID der Schule.
-- **App liegt in einem anderen Mandanten:** Konten aus anderen Organisationen zulassen,
-  `MICROSOFT_TENANT_ID=organizations` und `MICROSOFT_ALLOWED_TENANT_IDS` = Mandanten-ID der Schule.
+- **Nur der eigene Mandant** (empfohlen): in Entra nur Konten aus diesem Verzeichnis zulassen,
+  `MICROSOFT_TENANT_ID` = Mandanten-ID, `MICROSOFT_ALLOWED_TENANT_IDS` leer.
+- **Mehrere Mandanten:** in Entra Konten aus anderen Organisationen zulassen,
+  `MICROSOFT_TENANT_ID=organizations` und die erlaubten Mandanten-IDs mit Komma getrennt in
+  `MICROSOFT_ALLOWED_TENANT_IDS`.
 
 Sollen nur bestimmte Personen hinein (zum Beispiel beim Testen): im Mandanten unter
 **Unternehmensanwendungen → die App → Eigenschaften** „Zuweisung erforderlich“ einschalten
@@ -273,12 +290,12 @@ ist Folgendes nötig (keine Rechtsberatung):
 - [ ] **Google:** Nutzungsbedingungen akzeptieren. Für Maps ist Google selbst verantwortlich,
       ein AVV ist dafür nicht vorgesehen
 - [ ] **Verzeichnis der Verarbeitungstätigkeiten** (Art. 30 DSGVO) anlegen
-- [ ] **Schule:** Nutzung des Namens und der Schulkonten absprechen, bei Minderjährigen das Mindestalter klären
+- [ ] **Minderjährige:** Mindestalter klären
 - [ ] **Spritgeld:** Fahrer dürfen höchstens die Fahrtkosten umlegen, kein Gewinn
 
-## Übergabe
+## Betreiberwechsel
 
-Beim Wechsel des Betreibers (zum Beispiel an das ATIW):
+Übernimmt jemand anderes den Betrieb (siehe [Lizenz](#lizenz)):
 
 1. GitHub-Repository übertragen, Variables und Secrets prüfen
 2. Zugang zu Server, Cloudflare, Entra-App, Google, Firebase, Expo und Store-Konten übergeben
