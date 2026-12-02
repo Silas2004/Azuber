@@ -8,6 +8,8 @@ Mitfahrbörse für Azubis und Studierende: Fahrten anbieten, Plätze anfragen, S
 
 Betrieben mit Docker Compose. Ein Server mit 2 GB RAM reicht.
 
+Lizenz: [MIT](LICENSE). Der Code darf frei genutzt, verändert, geforkt und weitergegeben werden.
+
 ## Inhalt
 
 1. [Server einrichten](#server-einrichten)
