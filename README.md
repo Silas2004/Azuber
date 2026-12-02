@@ -4,24 +4,9 @@ Mitfahrbörse für Azubis und Studierende: Fahrten anbieten, Plätze anfragen, S
 
 - **API** in Go, Daten in PostgreSQL
 - **Website und App** in React Native (Expo)
-- **Anmeldung** über Microsoft (Entra ID), beschränkbar auf den eigenen Mandanten
+- **Anmeldung** über Microsoft (Entra ID), beschränkbar auf bestimmte Mandanten
 
 Betrieben mit Docker Compose. Ein Server mit 2 GB RAM reicht.
-
-## Lizenz
-
-[Azuber-Lizenz 1.0](LICENSE), © 2026 Silas Timmermann und Maximilian Schwarzenberg.
-
-Der Quellcode darf frei genutzt, verändert, weitergegeben und betrieben werden, auch gewerblich.
-Weitergaben stehen unter derselben Lizenz. Es ist keine Open-Source-Lizenz, denn
-**keine Nutzungsrechte** haben:
-
-- die ATIW gGmbH einschließlich ATIW Berufskolleg
-- Siemens Energy Professional Education (SEPE), auch als Omterra oder unter einer Nachfolgemarke
-- deren Rechtsnachfolger und alle, die in ihrem Auftrag oder für sie handeln
-
-Ausnahmen (private Nutzung, Bewertung der Projektarbeit) und alle Bedingungen regelt
-allein der [Lizenztext](LICENSE).
 
 ## Inhalt
 
@@ -138,6 +123,12 @@ Welche Konten sich anmelden dürfen:
 - **Mehrere Mandanten:** in Entra Konten aus anderen Organisationen zulassen,
   `MICROSOFT_TENANT_ID=organizations` und die erlaubten Mandanten-IDs mit Komma getrennt in
   `MICROSOFT_ALLOWED_TENANT_IDS`.
+- **Jedes Konto:** in Entra „Alle Konten von Entra ID-Mandanten und persönliche Microsoft-Konten“,
+  `MICROSOFT_TENANT_ID=common`, `MICROSOFT_ALLOWED_TENANT_IDS` leer. Dann kann sich jeder anmelden,
+  also auch Impressum und Datenschutz ausfüllen (siehe [Rechtliches](#rechtliches)).
+
+Wo die App nach der Änderung `MICROSOFT_TENANT_ID` liest: auf dem Server in der `.env` und für die
+Apps als GitHub-Variable gleichen Namens. Danach `make up` bzw. die Apps neu bauen.
 
 Sollen nur bestimmte Personen hinein (zum Beispiel beim Testen): im Mandanten unter
 **Unternehmensanwendungen → die App → Eigenschaften** „Zuweisung erforderlich“ einschalten
@@ -304,7 +295,7 @@ ist Folgendes nötig (keine Rechtsberatung):
 
 ## Betreiberwechsel
 
-Übernimmt jemand anderes den Betrieb (siehe [Lizenz](#lizenz)):
+Übernimmt jemand anderes den Betrieb:
 
 1. GitHub-Repository übertragen, Variables und Secrets prüfen
 2. Zugang zu Server, Cloudflare, Entra-App, Google, Firebase, Expo und Store-Konten übergeben
